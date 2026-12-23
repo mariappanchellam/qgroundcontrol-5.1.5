@@ -12,7 +12,7 @@ import QtQuick
 
 Rectangle {
     id:     root
-    color:  "#DEE21B"
+    color:  "#99FF33"
 
     signal finished()
 
