@@ -4,13 +4,14 @@
  *
  * Laid out like the camera makers' own apps, for a 5.5 inch screen: round
  * icon buttons split around the video instead of one panel.
- *   left:        zoom in / out above record and photo, with the gimbal
+ *   left:        AI objects, zoom in / out, record and photo, with the gimbal
  *                joystick to their right (drag the knob; the further from the
  *                centre, the faster the gimbal turns, up to the speed set
  *                under settings)
  *   right:       centre, full down, maximum zoom in, minimum zoom out and
  *                settings
- *   left top:    object categories for AI follow, while AI follow is on
+ *                AI objects button at the top of the left column while AI
+ *                follow is on; it opens the list of object categories
  * The joystick can be hidden under settings; the gimbal is then turned by
  * dragging on the video (FlyViewVideo.qml).
  *   top centre:  connection, day / night camera (when there is a night camera)
@@ -41,8 +42,8 @@ Item {
     // and the small map / video box: 1.0 on a screen 30 text lines high, limited so they stay usable
     readonly property real _fit:    Math.max(0.65, Math.min(1.5, height / (ScreenTools.defaultFontPixelHeight * 30)))
     property real   _margin:        ScreenTools.defaultFontPixelHeight / 2 * _fit
-    property real   _buttonSize:    ScreenTools.defaultFontPixelHeight * 1.9 * _fit
-    property real   _smallButton:   ScreenTools.defaultFontPixelHeight * 1.6 * _fit
+    property real   _buttonSize:    ScreenTools.defaultFontPixelHeight * 2.4 * _fit
+    property real   _smallButton:   ScreenTools.defaultFontPixelHeight * 2.0 * _fit
     property real   _joystickSize:  ScreenTools.defaultFontPixelHeight * 5.5 * _fit
     property int    _recordSeconds: 0
 
@@ -71,7 +72,7 @@ Item {
 
         QGCColoredImage {
             anchors.centerIn:   parent
-            width:              parent.width * 0.5
+            width:              parent.width * 0.58
             height:             width
             source:             _iconPath + button.icon + ".svg"
             sourceSize.height:  height
@@ -234,6 +235,13 @@ Item {
         anchors.verticalCenter: joystick.verticalCenter
         spacing:                _margin
 
+        // Shown while AI follow is on: opens the list of object categories to look for
+        IconButton {
+            icon:           "objects"
+            visible:        DhakshaCameraManager.aiFollowEnabled && DhakshaCameraManager.detectionSupported
+            active:         objectChooser.visible
+            clickAction:    function() { objectChooser.visible = true }
+        }
         // Zoom runs while the button is held; the camera stops at its own zoom limits
         IconButton {
             icon:           "zoom_in"
@@ -357,113 +365,6 @@ Item {
         }
     }
 
-    // ------------------------------------------------------------------ Left top: object categories for AI follow
-
-    // Shown while AI follow is on. The ticked categories are the only ones looked for on the video; a
-    // recognised object is followed by touching its box. The header folds the list away; open, the list is
-    // a grid across the top of the video so that all of it shows on a small (7 inch) screen.
-    Rectangle {
-        id:                 objectPanel
-        anchors.left:       parent.left
-        anchors.leftMargin: leftInset + _margin
-        anchors.top:        parent.top
-        anchors.topMargin:  topInset + _margin
-        width:              _expanded ? Math.max(objectHeaderRow.width, objectGrid.width) + _margin * 2 : objectHeaderRow.width + _margin * 2
-        height:             _expanded ? Math.min(objectHeader.height + objectList.contentHeight + _margin, _maxHeight) : objectHeader.height
-        radius:             _margin / 2
-        color:              "#C0202020"
-        border.color:       "#60FFFFFF"
-        border.width:       1
-        clip:               true
-        z:                  1
-        visible:            DhakshaCameraManager.aiFollowEnabled && DhakshaCameraManager.detectionSupported
-
-        property bool _expanded:    false
-        // Never down into the record / photo / zoom buttons
-        readonly property real _maxHeight:  Math.max(objectHeader.height, captureButtons.y - y - _margin)
-        readonly property real _cellWidth:  ScreenTools.defaultFontPixelWidth * 15
-
-        Item {
-            id:             objectHeader
-            anchors.left:   parent.left
-            anchors.right:  parent.right
-            height:         ScreenTools.defaultFontPixelHeight * 2
-
-            MouseArea {
-                anchors.fill:   parent
-                onClicked:      objectPanel._expanded = !objectPanel._expanded
-            }
-
-            Row {
-                id:                     objectHeaderRow
-                anchors.left:           parent.left
-                anchors.leftMargin:     _margin
-                anchors.verticalCenter: parent.verticalCenter
-                spacing:                _margin
-
-                QGCLabel {
-                    anchors.verticalCenter: parent.verticalCenter
-                    color:                  "white"
-                    font.bold:              true
-                    text:                   qsTr("AI objects (%1 of %2)").arg(DhakshaCameraManager.detectionEnabledCount).arg(DhakshaCameraManager.detectionCategories.length)
-                }
-                QGCButton {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible:                objectPanel._expanded
-                    text:                   qsTr("Select all")
-                    onClicked:              DhakshaCameraManager.setAllDetectionCategories(true)
-                }
-                QGCButton {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible:                objectPanel._expanded
-                    text:                   qsTr("Clear all")
-                    onClicked:              DhakshaCameraManager.setAllDetectionCategories(false)
-                }
-                QGCLabel {
-                    anchors.verticalCenter: parent.verticalCenter
-                    color:                  "white"
-                    font.bold:              true
-                    text:                   objectPanel._expanded ? "-" : "+"
-                }
-            }
-        }
-
-        QGCFlickable {
-            id:                 objectList
-            anchors.top:        objectHeader.bottom
-            anchors.left:       parent.left
-            anchors.right:      parent.right
-            anchors.bottom:     parent.bottom
-            anchors.margins:    _margin
-            anchors.topMargin:  0
-            visible:            objectPanel._expanded
-            contentHeight:      objectGrid.height
-            clip:               true
-
-            Grid {
-                id:             objectGrid
-                columns:        4
-                columnSpacing:  _margin
-                rowSpacing:     0
-
-                Repeater {
-                    model: DhakshaCameraManager.detectionCategories
-
-                    QGCCheckBox {
-                        required property int    index
-                        required property string modelData
-
-                        width:      objectPanel._cellWidth
-                        text:       modelData
-                        textColor:  "white"
-                        checked:    DhakshaCameraManager.detectionEnabled[index]
-                        onClicked:  DhakshaCameraManager.setDetectionCategory(index, checked)
-                    }
-                }
-            }
-        }
-    }
-
     // ------------------------------------------------------------------ Right: gimbal and zoom limits, at the top
 
     // Lights the button of a one-press command for a moment, so the operator sees it was taken
@@ -522,6 +423,97 @@ Item {
             icon:           "settings"
             active:         speedSettings.visible
             clickAction:    function() { speedSettings.open() }
+        }
+    }
+
+    // ------------------------------------------------------------------ AI objects: categories to look for
+
+    // See-through sheet over the video with every category the model recognises, all on screen at once.
+    // Ticks apply at once and are saved; a touch outside the sheet, or Close, puts it away.
+    Rectangle {
+        id:             objectChooser
+        anchors.fill:   parent
+        visible:        false
+        color:          "#60000000"
+        z:              2
+
+        readonly property real _cellWidth: ScreenTools.defaultFontPixelWidth * 16
+
+        MouseArea {
+            anchors.fill:   parent
+            onClicked:      objectChooser.visible = false
+        }
+
+        Rectangle {
+            anchors.centerIn:   parent
+            width:              objectSheet.width + _margin * 4
+            height:             objectSheet.height + _margin * 3
+            radius:             _margin
+            color:              "#A0202020"
+            border.color:       _orange
+
+            MouseArea { anchors.fill: parent }  // keep touches on the sheet from closing it
+
+            Column {
+                id:                 objectSheet
+                anchors.centerIn:   parent
+                spacing:            _margin
+
+                QGCLabel {
+                    anchors.horizontalCenter:   parent.horizontalCenter
+                    color:                      "white"
+                    font.bold:                  true
+                    text:                       qsTr("AI objects (%1 of %2)").arg(DhakshaCameraManager.detectionEnabledCount).arg(DhakshaCameraManager.detectionCategories.length)
+                }
+                Grid {
+                    columns:        4
+                    columnSpacing:  _margin
+                    rowSpacing:     _margin / 2
+
+                    Repeater {
+                        model: DhakshaCameraManager.detectionCategories
+
+                        QGCCheckBox {
+                            required property int    index
+                            required property string modelData
+
+                            width:      objectChooser._cellWidth
+                            text:       modelData
+                            textColor:  "white"
+                            checked:    DhakshaCameraManager.detectionEnabled[index]
+                            onClicked:  DhakshaCameraManager.setDetectionCategory(index, checked)
+                        }
+                    }
+                }
+                Row {
+                    anchors.horizontalCenter:   parent.horizontalCenter
+                    spacing:                    _margin * 2
+
+                    QGCButton {
+                        text:       qsTr("Select all")
+                        onClicked:  DhakshaCameraManager.setAllDetectionCategories(true)
+                    }
+                    QGCButton {
+                        text:       qsTr("Clear all")
+                        onClicked:  DhakshaCameraManager.setAllDetectionCategories(false)
+                    }
+                    QGCButton {
+                        text:       qsTr("Close")
+                        primary:    true
+                        onClicked:  objectChooser.visible = false
+                    }
+                }
+            }
+        }
+
+        // AI follow switched off: the sheet goes with it
+        Connections {
+            target: DhakshaCameraManager
+            function onAiFollowEnabledChanged() {
+                if (!DhakshaCameraManager.aiFollowEnabled) {
+                    objectChooser.visible = false
+                }
+            }
         }
     }
 

@@ -23,6 +23,7 @@
         <file alias="DhakshaCamera/photo.svg">resources/DhakshaCamera/photo.svg</file>
         <file alias="DhakshaCamera/record.svg">resources/DhakshaCamera/record.svg</file>
         <file alias="DhakshaCamera/settings.svg">resources/DhakshaCamera/settings.svg</file>
+        <file alias="DhakshaCamera/objects.svg">resources/DhakshaCamera/objects.svg</file>
         <file alias="DhakshaCamera/zoom_in.svg">resources/DhakshaCamera/zoom_in.svg</file>
         <file alias="DhakshaCamera/zoom_out.svg">resources/DhakshaCamera/zoom_out.svg</file>
         <file alias="DhakshaCamera/zoom_max.svg">resources/DhakshaCamera/zoom_max.svg</file>
