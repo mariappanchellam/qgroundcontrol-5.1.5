@@ -423,9 +423,9 @@ Item {
 
     QGCLabel {
         anchors.horizontalCenter:   parent.horizontalCenter
-        anchors.top:                parent.top
-        // Below the tool bar and the camera's top row of buttons and messages
-        anchors.topMargin:          ScreenTools.defaultFontPixelHeight * 9.5
+        // Low on the video: clear of the camera buttons and the objects panel at the top, above the values bar
+        anchors.bottom:             parent.bottom
+        anchors.bottomMargin:       ScreenTools.defaultFontPixelHeight * 5.5
         visible:                    _root._aiFollowOffered && !targetTracker.active && !followMessage.visible
         text:                       targetTracker.detections.length > 0 ? qsTr("AI follow: touch a boxed object, or drag a box round the target")
                                                                          : qsTr("AI follow: drag a box round the target")
@@ -437,9 +437,9 @@ Item {
     QGCLabel {
         id:                         followMessage
         anchors.horizontalCenter:   parent.horizontalCenter
-        anchors.top:                parent.top
-        // Below the tool bar and the camera's top row of buttons and messages
-        anchors.topMargin:          ScreenTools.defaultFontPixelHeight * 9.5
+        // Low on the video: clear of the camera buttons and the objects panel at the top, above the values bar
+        anchors.bottom:             parent.bottom
+        anchors.bottomMargin:       ScreenTools.defaultFontPixelHeight * 5.5
         visible:                    false
         color:                      "white"
         font.bold:                  true
