@@ -383,7 +383,7 @@ Item {
 
         Item {
             id:     objectHeader
-            width:  ScreenTools.defaultFontPixelWidth * 26
+            width:  ScreenTools.defaultFontPixelWidth * 32
             height: ScreenTools.defaultFontPixelHeight * 1.8
 
             QGCLabel {
