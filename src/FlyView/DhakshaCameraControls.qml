@@ -8,9 +8,11 @@
  *                joystick to their right (drag the knob; the further from the
  *                centre, the faster the gimbal turns, up to the speed set
  *                under settings)
- *   right:       centre, tilt down 90 and settings, just under the HUD
- * The joystick, centre and tilt-down buttons can be hidden under settings; the
- * gimbal is then turned by dragging on the video (FlyViewVideo.qml).
+ *   right:       centre, full down, maximum zoom in, minimum zoom out and
+ *                settings
+ *   left top:    object categories for AI follow, while AI follow is on
+ * The joystick can be hidden under settings; the gimbal is then turned by
+ * dragging on the video (FlyViewVideo.qml).
  *   top centre:  connection, day / night camera (when there is a night camera)
  * A small label under the top row shows recording time and other
  * confirmations. Works with any DhakshaGimbalCamera; the vendor protocol
@@ -232,14 +234,15 @@ Item {
         anchors.verticalCenter: joystick.verticalCenter
         spacing:                _margin
 
+        // Zoom runs while the button is held; the camera stops at its own zoom limits
         IconButton {
             icon:           "zoom_in"
-            holdAction:     function() { _camera.zoomIn() }
+            holdAction:     function() { _camera.cancelZoomTravel(); _camera.zoomIn() }
             releaseAction:  function() { _camera.zoomStop() }
         }
         IconButton {
             icon:           "zoom_out"
-            holdAction:     function() { _camera.zoomOut() }
+            holdAction:     function() { _camera.cancelZoomTravel(); _camera.zoomOut() }
             releaseAction:  function() { _camera.zoomStop() }
         }
         IconButton {
@@ -343,6 +346,8 @@ Item {
             }
 
             onPressed: {
+                // The operator takes the gimbal by hand
+                DhakshaCameraManager.stopAiFollow()
                 active = true
                 move(thumb.x, thumb.y)
             }
@@ -352,7 +357,117 @@ Item {
         }
     }
 
-    // ------------------------------------------------------------------ Right: gimbal and settings, just under the HUD
+    // ------------------------------------------------------------------ Left top: object categories for AI follow
+
+    // Shown while AI follow is on. The ticked categories are the only ones looked for on the video; a
+    // recognised object is followed by touching its box. The header folds the list away.
+    Rectangle {
+        id:                 objectPanel
+        anchors.left:       parent.left
+        anchors.leftMargin: leftInset + _margin
+        anchors.top:        parent.top
+        anchors.topMargin:  topInset + _margin
+        width:              objectHeader.width
+        height:             _expanded ? Math.min(objectHeader.height + objectList.contentHeight + _margin, _maxHeight) : objectHeader.height
+        radius:             _margin / 2
+        color:              "#C0202020"
+        border.color:       "#60FFFFFF"
+        border.width:       1
+        clip:               true
+        z:                  1
+        visible:            DhakshaCameraManager.aiFollowEnabled && DhakshaCameraManager.detectionSupported
+
+        property bool _expanded:    false
+        // Never down into the record / photo / zoom buttons
+        readonly property real _maxHeight: Math.max(objectHeader.height, captureButtons.y - y - _margin)
+
+        Item {
+            id:     objectHeader
+            width:  ScreenTools.defaultFontPixelWidth * 26
+            height: ScreenTools.defaultFontPixelHeight * 1.8
+
+            QGCLabel {
+                anchors.left:           parent.left
+                anchors.leftMargin:     _margin
+                anchors.verticalCenter: parent.verticalCenter
+                color:                  "white"
+                font.bold:              true
+                text:                   qsTr("AI objects (%1 of %2)").arg(DhakshaCameraManager.detectionEnabledCount).arg(DhakshaCameraManager.detectionCategories.length)
+            }
+            QGCLabel {
+                anchors.right:          parent.right
+                anchors.rightMargin:    _margin
+                anchors.verticalCenter: parent.verticalCenter
+                color:                  "white"
+                font.bold:              true
+                text:                   objectPanel._expanded ? "-" : "+"
+            }
+            MouseArea {
+                anchors.fill:   parent
+                onClicked:      objectPanel._expanded = !objectPanel._expanded
+            }
+        }
+
+        QGCFlickable {
+            id:                 objectList
+            anchors.top:        objectHeader.bottom
+            anchors.left:       parent.left
+            anchors.right:      parent.right
+            anchors.bottom:     parent.bottom
+            anchors.margins:    _margin / 2
+            anchors.topMargin:  0
+            visible:            objectPanel._expanded
+            contentHeight:      objectColumn.height
+            clip:               true
+
+            Column {
+                id:         objectColumn
+                width:      parent.width
+                spacing:    _margin / 2
+
+                Row {
+                    spacing: _margin
+                    QGCButton {
+                        text:       qsTr("Select all")
+                        onClicked:  DhakshaCameraManager.setAllDetectionCategories(true)
+                    }
+                    QGCButton {
+                        text:       qsTr("Clear all")
+                        onClicked:  DhakshaCameraManager.setAllDetectionCategories(false)
+                    }
+                }
+                Repeater {
+                    model: DhakshaCameraManager.detectionCategories
+
+                    QGCCheckBox {
+                        required property int    index
+                        required property string modelData
+
+                        text:       modelData
+                        textColor:  "white"
+                        checked:    DhakshaCameraManager.detectionEnabled[index]
+                        onClicked:  DhakshaCameraManager.setDetectionCategory(index, checked)
+                    }
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ Right: gimbal and zoom limits, at the top
+
+    // Lights the button of a one-press command for a moment, so the operator sees it was taken
+    property string _pressedCommand: ""
+
+    Timer {
+        id:             pressedTimer
+        interval:       1500
+        onTriggered:    _pressedCommand = ""
+    }
+
+    function showPressed(command) {
+        _pressedCommand = command
+        pressedTimer.restart()
+    }
 
     Grid {
         anchors.right:          parent.right
@@ -364,13 +479,33 @@ Item {
 
         IconButton {
             icon:           "center"
-            visible:        DhakshaCameraManager.gimbalControlsShown
-            clickAction:    function() { _camera.gimbalCenter(); notify(qsTr("Gimbal centre")) }
+            active:         _pressedCommand === icon
+            clickAction:    function() {
+                DhakshaCameraManager.stopAiFollow()
+                _camera.gimbalCenter()
+                showPressed(icon)
+                notify(qsTr("Gimbal centre"))
+            }
+        }
+        IconButton {
+            icon:           "zoom_max"
+            active:         _pressedCommand === icon
+            clickAction:    function() { _camera.zoomToMax(); showPressed(icon); notify(qsTr("Maximum zoom in")) }
         }
         IconButton {
             icon:           "down"
-            visible:        DhakshaCameraManager.gimbalControlsShown
-            clickAction:    function() { _camera.gimbalDown(); notify(qsTr("Tilt down 90°")) }
+            active:         _pressedCommand === icon
+            clickAction:    function() {
+                DhakshaCameraManager.stopAiFollow()
+                _camera.gimbalDown()
+                showPressed(icon)
+                notify(qsTr("Full down"))
+            }
+        }
+        IconButton {
+            icon:           "zoom_min"
+            active:         _pressedCommand === icon
+            clickAction:    function() { _camera.zoomToMin(); showPressed(icon); notify(qsTr("Minimum zoom out")) }
         }
         IconButton {
             icon:           "settings"
@@ -379,7 +514,7 @@ Item {
         }
     }
 
-    // ------------------------------------------------------------------ Settings: gimbal speed, night palette, gimbal controls on / off
+    // ------------------------------------------------------------------ Settings: gimbal speed, night palette, joystick, crosshair, AI follow
 
     Rectangle {
         id:             speedSettings
@@ -465,15 +600,35 @@ Item {
                         }
                     }
                 }
-                // Applied at once and saved, unlike the speed which waits for Confirm
+                // The three below are applied at once and saved, unlike the speed which waits for Confirm
                 QGCCheckBox {
                     anchors.horizontalCenter:   parent.horizontalCenter
-                    text:                       qsTr("Show gimbal controls on screen")
+                    text:                       qsTr("Show gimbal joystick on screen")
                     textColor:                  "white"
                     checked:                    DhakshaCameraManager.gimbalControlsShown
                     onClicked: {
                         DhakshaCameraManager.gimbalControlsShown = checked
-                        notify(checked ? qsTr("Gimbal controls shown") : qsTr("Gimbal controls hidden: drag on the video to turn the gimbal"))
+                        notify(checked ? qsTr("Gimbal joystick shown") : qsTr("Gimbal joystick hidden: drag on the video to turn the gimbal"))
+                    }
+                }
+                QGCCheckBox {
+                    anchors.horizontalCenter:   parent.horizontalCenter
+                    text:                       qsTr("Show crosshair at the centre")
+                    textColor:                  "white"
+                    checked:                    DhakshaCameraManager.crosshairShown
+                    onClicked: {
+                        DhakshaCameraManager.crosshairShown = checked
+                        notify(checked ? qsTr("Crosshair shown") : qsTr("Crosshair hidden"))
+                    }
+                }
+                QGCCheckBox {
+                    anchors.horizontalCenter:   parent.horizontalCenter
+                    text:                       qsTr("AI follow: box a target on the video")
+                    textColor:                  "white"
+                    checked:                    DhakshaCameraManager.aiFollowEnabled
+                    onClicked: {
+                        DhakshaCameraManager.aiFollowEnabled = checked
+                        notify(checked ? qsTr("AI follow on: drag a box round the target") : qsTr("AI follow off"))
                     }
                 }
                 Row {

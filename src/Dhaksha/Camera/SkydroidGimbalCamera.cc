@@ -243,6 +243,11 @@ void SkydroidGimbalCamera::_stepDigitalZoom()
         return;
     }
     _maxZoomShown = false;
+    _setDigitalZoom(level);
+}
+
+void SkydroidGimbalCamera::_setDigitalZoom(int level)
+{
     _digitalZoomLevel = level;
 
     // The camera zooms up to kMaxCameraZoom itself; above that the video is magnified on screen
@@ -254,6 +259,25 @@ void SkydroidGimbalCamera::_stepDigitalZoom()
     }
     _setScreenZoom(static_cast<qreal>(level) / cameraLevel);
     emit notice(tr("Zoom %1x").arg(level));
+}
+
+// The zoom is a level, so the limits are reached at once
+void SkydroidGimbalCamera::zoomToMax()
+{
+    cancelZoomTravel();
+    _zoomTimer.stop();
+    _zoomDirection = 0;
+    _maxZoomShown = false;
+    _setDigitalZoom(kMaxZoom);
+}
+
+void SkydroidGimbalCamera::zoomToMin()
+{
+    cancelZoomTravel();
+    _zoomTimer.stop();
+    _zoomDirection = 0;
+    _maxZoomShown = false;
+    _setDigitalZoom(1);
 }
 
 void SkydroidGimbalCamera::zoomIn()

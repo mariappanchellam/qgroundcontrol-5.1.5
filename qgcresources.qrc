@@ -25,6 +25,8 @@
         <file alias="DhakshaCamera/settings.svg">resources/DhakshaCamera/settings.svg</file>
         <file alias="DhakshaCamera/zoom_in.svg">resources/DhakshaCamera/zoom_in.svg</file>
         <file alias="DhakshaCamera/zoom_out.svg">resources/DhakshaCamera/zoom_out.svg</file>
+        <file alias="DhakshaCamera/zoom_max.svg">resources/DhakshaCamera/zoom_max.svg</file>
+        <file alias="DhakshaCamera/zoom_min.svg">resources/DhakshaCamera/zoom_min.svg</file>
         <file alias="DhakshaSplashLogo.svg">resources/DhakshaSplashLogo.svg</file>
         <file alias="DhakshaDroneBody.svg">resources/DhakshaDroneBody.svg</file>
         <file alias="DhakshaDronePropeller.svg">resources/DhakshaDronePropeller.svg</file>

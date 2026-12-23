@@ -6,6 +6,7 @@
 
 #include "DhakshaCameraManager.h"
 #include "DhakshaNativePlayer.h"
+#include "DhakshaObjectDetector.h"
 #include "SiyiGimbalCamera.h"
 #include "SiyiZt6GimbalCamera.h"
 #include "SkydroidGimbalCamera.h"
@@ -35,6 +36,9 @@ namespace {
     const char* kOldSkydroidRtsp = "rtsp://192.168.144.108:554/stream=0";
     const char* kGimbalSpeedKey = "DhakshaCamera/gimbalMaxSpeed";
     const char* kGimbalControlsKey = "DhakshaCamera/gimbalControlsShown";
+    const char* kCrosshairKey   = "DhakshaCamera/crosshairShown";
+    const char* kAiFollowKey    = "DhakshaCamera/aiFollowEnabled";
+    const char* kDetectionKey   = "DhakshaCamera/detectionCategories";
     const char* kThermalPaletteKey = "DhakshaCamera/thermalPalette";
     const char* kZt6ThermalPaletteKey = "DhakshaCamera/thermalPaletteZt6";
     // Renamed from "pipCamera" so every install starts with the map in the box: a second camera stream
@@ -76,6 +80,15 @@ DhakshaCameraManager::DhakshaCameraManager(QObject* parent)
         // Skydroid, ZR10 and ZT6; a camera type an earlier build saved (ViewPro, ZR10 over MAVLink) becomes Skydroid
         const int saved = settings.value(kVendorKey, VendorSkydroid).toInt();
         _vendor = (saved == VendorZr10 || saved == VendorZt6) ? saved : VendorSkydroid;
+    }
+    // Object categories for AI follow; a fresh install starts with people and road vehicles (the first five)
+    _detectionEnabled.fill(false, DhakshaObjectDetector::categoryCount());
+    const QStringList savedCategories = QSettings().value(kDetectionKey, QStringLiteral("0,1,2,3,4")).toString().split(QLatin1Char(','), Qt::SkipEmptyParts);
+    for (const QString& saved : savedCategories) {
+        const int category = saved.toInt();
+        if (category >= 0 && category < _detectionEnabled.size()) {
+            _detectionEnabled[category] = true;
+        }
     }
     _pipCamera = settings.value(kPipCameraKey, false).toBool();
     _nativeVideo = settings.value(kNativeVideoKey, true).toBool();
@@ -238,6 +251,99 @@ void DhakshaCameraManager::setGimbalMaxSpeed(int degreesPerSecond)
     if (degreesPerSecond != gimbalMaxSpeed()) {
         QSettings().setValue(kGimbalSpeedKey, degreesPerSecond);
         emit gimbalMaxSpeedChanged();
+    }
+}
+
+bool DhakshaCameraManager::crosshairShown() const
+{
+    return QSettings().value(kCrosshairKey, true).toBool();
+}
+
+void DhakshaCameraManager::setCrosshairShown(bool shown)
+{
+    if (shown != crosshairShown()) {
+        QSettings().setValue(kCrosshairKey, shown);
+        emit crosshairShownChanged();
+    }
+}
+
+bool DhakshaCameraManager::detectionSupported()
+{
+    return DhakshaObjectDetector::supported();
+}
+
+QStringList DhakshaCameraManager::detectionCategories()
+{
+    return DhakshaObjectDetector::categoryNames();
+}
+
+QVariantList DhakshaCameraManager::detectionEnabled() const
+{
+    QVariantList enabled;
+    for (const bool category : _detectionEnabled) {
+        enabled.append(category);
+    }
+    return enabled;
+}
+
+void DhakshaCameraManager::setDetectionCategory(int category, bool enabled)
+{
+    if (category < 0 || category >= _detectionEnabled.size() || _detectionEnabled.at(category) == enabled) {
+        return;
+    }
+    _detectionEnabled[category] = enabled;
+    _saveDetectionCategories();
+}
+
+void DhakshaCameraManager::setAllDetectionCategories(bool enabled)
+{
+    if (_detectionEnabled.count(enabled) == _detectionEnabled.size()) {
+        return;
+    }
+    _detectionEnabled.fill(enabled);
+    _saveDetectionCategories();
+}
+
+void DhakshaCameraManager::_saveDetectionCategories()
+{
+    QStringList saved;
+    for (int category = 0; category < _detectionEnabled.size(); category++) {
+        if (_detectionEnabled.at(category)) {
+            saved.append(QString::number(category));
+        }
+    }
+    QSettings().setValue(kDetectionKey, saved.join(QLatin1Char(',')));
+    emit detectionEnabledChanged();
+}
+
+bool DhakshaCameraManager::aiFollowEnabled() const
+{
+    return QSettings().value(kAiFollowKey, false).toBool();
+}
+
+void DhakshaCameraManager::setAiFollowEnabled(bool enabled)
+{
+    if (enabled != aiFollowEnabled()) {
+        QSettings().setValue(kAiFollowKey, enabled);
+        if (!enabled) {
+            stopAiFollow();
+        }
+        emit aiFollowEnabledChanged();
+    }
+}
+
+void DhakshaCameraManager::setAiFollowActive(bool active)
+{
+    if (active != _aiFollowActive) {
+        _aiFollowActive = active;
+        emit aiFollowActiveChanged();
+    }
+}
+
+void DhakshaCameraManager::stopAiFollow()
+{
+    if (_aiFollowActive) {
+        emit aiFollowStopRequested();
     }
 }
 

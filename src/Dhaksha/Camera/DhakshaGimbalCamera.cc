@@ -13,6 +13,22 @@ DhakshaGimbalCamera::DhakshaGimbalCamera(const QString& vendorName, const QStrin
     , _vendorName   (vendorName)
     , _rtspUrl      (rtspUrl)
 {
+    _zoomTravelTimer.setSingleShot(true);
+    _zoomTravelTimer.setInterval(kZoomTravelMs);
+    connect(&_zoomTravelTimer, &QTimer::timeout, this, [this]() { zoomStop(); });
+}
+
+// The cameras stop at their own zoom limits, so zooming for long enough ends at the limit
+void DhakshaGimbalCamera::zoomToMax()
+{
+    zoomIn();
+    _zoomTravelTimer.start();
+}
+
+void DhakshaGimbalCamera::zoomToMin()
+{
+    zoomOut();
+    _zoomTravelTimer.start();
 }
 
 void DhakshaGimbalCamera::_setConnected(bool connected)

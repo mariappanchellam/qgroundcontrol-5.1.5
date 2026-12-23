@@ -15,6 +15,7 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <QTimer>
 #include <QtQmlIntegration/QtQmlIntegration>
 
 class DhakshaGimbalCamera : public QObject
@@ -76,6 +77,11 @@ public:
     Q_INVOKABLE virtual void zoomIn             () {}
     Q_INVOKABLE virtual void zoomOut            () {}
     Q_INVOKABLE virtual void zoomStop           () {}
+    /// Zoom all the way in / out: the zoom runs until the lens is at its limit, then it is stopped
+    Q_INVOKABLE virtual void zoomToMax          ();
+    Q_INVOKABLE virtual void zoomToMin          ();
+    /// The operator takes the zoom by hand: a zoomToMax / zoomToMin still running is dropped
+    Q_INVOKABLE void         cancelZoomTravel   () { _zoomTravelTimer.stop(); }
     Q_INVOKABLE virtual void focusIn            () {}
     Q_INVOKABLE virtual void focusOut           () {}
     Q_INVOKABLE virtual void focusStop          () {}
@@ -120,6 +126,8 @@ private:
     bool    _rangingActive = false;
     QString _sdCardStatus;
     qreal   _screenZoom = 1.0;
+    QTimer  _zoomTravelTimer;
 
     static constexpr int kMaxLogEntries = 50;
+    static constexpr int kZoomTravelMs  = 10000;    ///< longer than any of the cameras needs from one zoom limit to the other
 };

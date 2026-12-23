@@ -17,6 +17,8 @@
 
 #include <QObject>
 #include <QStringList>
+#include <QVariantList>
+#include <QVector>
 #include <QtQmlIntegration/QtQmlIntegration>
 
 class QQmlEngine;
@@ -66,6 +68,13 @@ public:
     Q_PROPERTY(DhakshaGimbalCamera* camera      READ camera                         NOTIFY cameraChanged)
     Q_PROPERTY(int  gimbalMaxSpeed  READ gimbalMaxSpeed WRITE setGimbalMaxSpeed NOTIFY gimbalMaxSpeedChanged)  ///< Degrees per second at full joystick, 10..60
     Q_PROPERTY(bool gimbalControlsShown READ gimbalControlsShown WRITE setGimbalControlsShown NOTIFY gimbalControlsShownChanged) ///< Joystick, centre and tilt-down buttons on the Fly View, saved
+    Q_PROPERTY(bool crosshairShown  READ crosshairShown WRITE setCrosshairShown NOTIFY crosshairShownChanged)   ///< Green crosshair at the centre of the video, saved
+    Q_PROPERTY(bool aiFollowEnabled READ aiFollowEnabled WRITE setAiFollowEnabled NOTIFY aiFollowEnabledChanged)   ///< Operator may box a target on the video for the gimbal to follow
+    Q_PROPERTY(bool aiFollowActive  READ aiFollowActive                           NOTIFY aiFollowActiveChanged)    ///< A target is being followed now
+    Q_PROPERTY(bool         detectionSupported  READ detectionSupported     CONSTANT)                           ///< Object recognition is built into this app
+    Q_PROPERTY(QStringList  detectionCategories READ detectionCategories    CONSTANT)                           ///< Object categories the model recognises
+    Q_PROPERTY(QVariantList detectionEnabled    READ detectionEnabled       NOTIFY detectionEnabledChanged)     ///< One bool per category, saved
+    Q_PROPERTY(int          detectionEnabledCount READ detectionEnabledCount NOTIFY detectionEnabledChanged)
     Q_PROPERTY(QStringList thermalPaletteNames READ thermalPaletteNames NOTIFY vendorChanged)   ///< The selected camera's night palettes
     Q_PROPERTY(int  thermalPalette  READ thermalPalette WRITE setThermalPalette NOTIFY thermalPaletteChanged)  ///< Night camera palette, saved; sent when chosen and when the camera connects
     Q_PROPERTY(int  videoMode       READ videoMode      WRITE setVideoMode      NOTIFY videoModeChanged)       ///< VideoMode, saved per camera; used from the next apply()
@@ -110,6 +119,19 @@ public:
     void                    setGimbalMaxSpeed(int degreesPerSecond);
     bool                    gimbalControlsShown() const;
     void                    setGimbalControlsShown(bool shown);
+    bool                    crosshairShown() const;
+    void                    setCrosshairShown(bool shown);
+    bool                    aiFollowEnabled() const;
+    void                    setAiFollowEnabled(bool enabled);
+    bool                    aiFollowActive() const { return _aiFollowActive; }
+    void                    setAiFollowActive(bool active);   ///< Set by the tracker
+    static bool             detectionSupported();
+    static QStringList      detectionCategories();
+    QVariantList            detectionEnabled() const;
+    int                     detectionEnabledCount() const { return _detectionEnabled.count(true); }
+    QVector<bool>           detectionEnabledFlags() const { return _detectionEnabled; }
+    Q_INVOKABLE void        setDetectionCategory(int category, bool enabled);
+    Q_INVOKABLE void        setAllDetectionCategories(bool enabled);
     QStringList             thermalPaletteNames() const;
     int                     thermalPalette() const;
     void                    setThermalPalette(int palette);
@@ -126,6 +148,9 @@ public:
 
     /// Switches the video on screen between the day and the night (thermal) stream; apply() goes back to day.
     Q_INVOKABLE void toggleNightView();
+
+    /// The operator takes the gimbal by hand: a follow in progress ends
+    Q_INVOKABLE void stopAiFollow();
 
     /// Saves the settings, (re)creates the camera instance and starts its RTSP video stream.
     Q_INVOKABLE void apply();
@@ -152,6 +177,11 @@ signals:
     void skydroidGimbalStyleChanged();
     void gimbalMaxSpeedChanged();
     void gimbalControlsShownChanged();
+    void crosshairShownChanged();
+    void aiFollowEnabledChanged();
+    void aiFollowActiveChanged();
+    void aiFollowStopRequested();   ///< The tracker stops following
+    void detectionEnabledChanged();
     void thermalPaletteChanged();
     void videoModeChanged();
     void cameraChanged  ();
@@ -168,6 +198,7 @@ private:
     void _loadVendorSettings    ();
     /// Where the selected camera's night palette is saved; each camera has its own palette list
     QString _thermalPaletteKey  () const;
+    void _saveDetectionCategories();
     void _saveSettings          ();
     void _createCamera          ();
     void _applyNativeVideo      ();
@@ -190,4 +221,6 @@ private:
     int                     _nativeTransport = NativeTransportTcp;
     QString                 _nativeVideoStatus;
     DhakshaGimbalCamera*    _camera     = nullptr;
+    bool                    _aiFollowActive = false;
+    QVector<bool>           _detectionEnabled;      ///< One entry per object category
 };

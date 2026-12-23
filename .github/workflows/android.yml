@@ -148,6 +148,17 @@ jobs:
         if: runner.os == 'Linux'
         uses: ./.github/actions/install-dependencies
 
+      # Object recognition for AI follow: ncnn is built for this ABI with the same NDK as the app
+      - name: Build ncnn
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          NDK_FULL_VERSION: ${{ steps.setup.outputs.android_ndk_full_version }}
+        run: |
+          export ANDROID_NDK_ROOT="${ANDROID_NDK_ROOT:-${ANDROID_SDK_ROOT}/ndk/${NDK_FULL_VERSION}}"
+          "${GITHUB_WORKSPACE}/tools/dhaksha/build_ncnn.sh" "${RUNNER_TEMP}/ncnn" "${QT_ANDROID_ABIS}"
+          echo "DHAKSHA_NCNN_DIR=${RUNNER_TEMP}/ncnn" >> "$GITHUB_ENV"
+
       - name: Create Debug Keystore
         if: ${{ env.QT_ANDROID_KEYSTORE_STORE_PASS == '' || !matrix.primary }}
         shell: bash
