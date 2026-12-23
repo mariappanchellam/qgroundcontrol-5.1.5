@@ -35,7 +35,7 @@ void QGCPalette::_buildMap()
 {
     //                                      Light                 Dark
     //                                      Disabled   Enabled    Disabled   Enabled
-    // Dhaksha skin: navy background, green (#99ff33) borders/highlights, white text; same for both themes
+    // Dhaksha skin: navy background, Dhaksha yellow-green (#d0e600) borders/highlights, white text; same for both themes
     DECLARE_QGC_COLOR(window,               "#0a1d4a", "#0a1d4a", "#0a1d4a", "#0a1d4a")
     DECLARE_QGC_COLOR(windowTransparent,    "#cc0a1d4a", "#cc0a1d4a", "#cc0a1d4a", "#cc0a1d4a")
     DECLARE_QGC_COLOR(windowShadeLight,     "#2e4f8f", "#3a5fa8", "#2e4f8f", "#3a5fa8")
@@ -44,11 +44,11 @@ void QGCPalette::_buildMap()
     DECLARE_QGC_COLOR(text,                 "#8a96b8", "#ffffff", "#8a96b8", "#ffffff")
     DECLARE_QGC_COLOR(warningText,          "#ff5c66", "#ff5c66", "#ff5c66", "#ff5c66")
     DECLARE_QGC_COLOR(button,               "#142a5c", "#0d2660", "#142a5c", "#0d2660")
-    DECLARE_QGC_COLOR(buttonBorder,         "#4a7a19", "#99ff33", "#4a7a19", "#99ff33")
+    DECLARE_QGC_COLOR(buttonBorder,         "#647000", "#d0e600", "#647000", "#d0e600")
     DECLARE_QGC_COLOR(buttonText,           "#8a96b8", "#ffffff", "#8a96b8", "#ffffff")
-    DECLARE_QGC_COLOR(buttonHighlight,      "#335511", "#99ff33", "#335511", "#99ff33")
+    DECLARE_QGC_COLOR(buttonHighlight,      "#454d00", "#d0e600", "#454d00", "#d0e600")
     DECLARE_QGC_COLOR(buttonHighlightText,  "#0a1d4a", "#0a1d4a", "#0a1d4a", "#0a1d4a")
-    DECLARE_QGC_COLOR(primaryButton,        "#4a7a19", "#99ff33", "#4a7a19", "#99ff33")
+    DECLARE_QGC_COLOR(primaryButton,        "#647000", "#d0e600", "#647000", "#d0e600")
     DECLARE_QGC_COLOR(primaryButtonText,    "#0a1d4a", "#0a1d4a", "#0a1d4a", "#0a1d4a")
     DECLARE_QGC_COLOR(textField,            "#b8c0d8", "#ffffff", "#b8c0d8", "#ffffff")
     DECLARE_QGC_COLOR(textFieldText,        "#4a5578", "#0a1d4a", "#4a5578", "#0a1d4a")
@@ -72,7 +72,7 @@ void QGCPalette::_buildMap()
     DECLARE_QGC_COLOR(statusPassedText,     "#8a96b8", "#ffffff", "#8a96b8", "#ffffff")
     DECLARE_QGC_COLOR(statusPendingText,    "#8a96b8", "#ffffff", "#8a96b8", "#ffffff")
     DECLARE_QGC_COLOR(toolbarBackground,    "#cc071538", "#cc071538", "#cc071538", "#cc071538")
-    DECLARE_QGC_COLOR(groupBorder,          "#664a7a19", "#9999ff33", "#664a7a19", "#9999ff33")
+    DECLARE_QGC_COLOR(groupBorder,          "#66647000", "#99d0e600", "#66647000", "#99d0e600")
     DECLARE_QGC_COLOR(modifiedParamValue,   "#bf7539", "#bf7539", "#de8500", "#de8500")
 
     // Colors not affecting by theming
