@@ -18,6 +18,7 @@
         <file alias="DhakshaCamera/center.svg">resources/DhakshaCamera/center.svg</file>
         <file alias="DhakshaCamera/day.svg">resources/DhakshaCamera/day.svg</file>
         <file alias="DhakshaCamera/down.svg">resources/DhakshaCamera/down.svg</file>
+        <file alias="DhakshaCamera/laser.svg">resources/DhakshaCamera/laser.svg</file>
         <file alias="DhakshaCamera/map.svg">resources/DhakshaCamera/map.svg</file>
         <file alias="DhakshaCamera/night.svg">resources/DhakshaCamera/night.svg</file>
         <file alias="DhakshaCamera/photo.svg">resources/DhakshaCamera/photo.svg</file>

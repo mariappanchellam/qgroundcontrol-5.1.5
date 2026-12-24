@@ -27,7 +27,13 @@ namespace {
     // 05 autumn, 06 winter, 07 hot metal; 0A next, 0B previous
     const char* kIdPalette      = "IMG";
     const char* kIdRates        = "YPR";    // yaw, pitch, roll speeds -99..99 as 2 hex each, positive pitch = down
-    const char* kIdRange        = "LRF";    // 00 stop, 01 start, 02 single, 03 continuous; reply "12345.6" metres or "ERR"
+    // Laser distance, as Skydroid's own app reads it from the C13 / C14: a read every 500 ms, answered
+    // with four hex digits in tenths of a metre
+    const char* kIdRange        = "SLR";
+    const char* kIdModel        = "MOD";    // read 00: model name, e.g. "C14PRO"
+    // Zoom steps as Skydroid's app sends them for the C13 / C14, every 25 ms while its button is held
+    const quint8 kZoomStepIn    = 0x0A;
+    const quint8 kZoomStepOut   = 0x0B;
 
     char hexChar(quint8 nibble)
     {
@@ -60,6 +66,10 @@ SkydroidGimbalCamera::SkydroidGimbalCamera(const QString& cameraIp, const QStrin
     // Zoom is repeated while the button is held, like the gimbal speed
     _zoomTimer.setInterval(kZoomResendMs);
     connect(&_zoomTimer, &QTimer::timeout, this, [this]() {
+        if (_cameraStepZoom()) {
+            _send(kAddressImage, true, kIdDigitalZoom, _zoomDirection > 0 ? kZoomStepIn : kZoomStepOut);
+            return;
+        }
         _sendZoom(_zoomDirection > 0 ? 0x02 : 0x01, false);
         _stepDigitalZoom();
     });
@@ -162,7 +172,7 @@ void SkydroidGimbalCamera::setThermalPalette(int palette)
 {
     // Topotek documents the thermal camera at 'D' (SHD series) or 'E' (SMT series); the other one ignores it
     _send(kAddressImage,   true, kIdPalette, static_cast<quint8>(palette), tr("Night palette %1").arg(palette));
-    _send(kAddressThermal, true, kIdPalette, static_cast<quint8>(palette));
+    _send(kAddressAuxiliary, true, kIdPalette, static_cast<quint8>(palette));
 }
 
 void SkydroidGimbalCamera::toggleDayNight()
@@ -178,44 +188,70 @@ void SkydroidGimbalCamera::setPipMode(int mode)
 
 void SkydroidGimbalCamera::measureDistance()
 {
-    _send(kAddressLens, true, kIdRange, 0x02, tr("Laser range (single)"));
+    _sendRangeQuery(tr("Laser range (single)"));
 }
 
-// The C13's laser address is not published (ArduPilot uses the lens address), so the laser commands go
-// to the lens, image and gimbal addresses; a reply from any of them is shown.
-void SkydroidGimbalCamera::_sendRange(bool write, quint8 value, const QString& description)
+void SkydroidGimbalCamera::_sendRangeQuery(const QString& description)
 {
-    _send(kAddressLens,   write, kIdRange, value, description);
-    _send(kAddressImage,  write, kIdRange, value);
-    _send(kAddressGimbal, write, kIdRange, value);
+    // Ended with CR LF, as Skydroid's app sends its queries
+    _sendFrame(buildFrame(kAddressImage, false, kIdRange, 0x00) + "\r\n", description);
 }
 
 void SkydroidGimbalCamera::toggleRanging()
 {
     if (rangingActive()) {
         _rangeTimer.stop();
-        _sendRange(true, 0x00, tr("Laser range off"));
+        _logCommand(tr("Laser range off"));
         _setRangingActive(false);
         _setDistanceText(QString());
     } else {
-        // Continuous measurement, as ArduPilot enables it; the distance is also asked for every second
-        _sendRange(true, 0x03, tr("Laser range on (continuous)"));
         _setRangingActive(true);
         _setDistanceText(tr("measuring..."));
         _rangeReads = 0;
+        _rangeReplied = false;
+        _rangeLastRaw.clear();
+        _sendRangeQuery(tr("Laser range on"));
         _rangeTimer.start();
     }
 }
 
 void SkydroidGimbalCamera::_readRange()
 {
-    // A single measurement each time as well, for cameras that do not measure continuously
-    _sendRange(true, 0x02, QString());
-    _sendRange(false, 0x00, QString());
-    if (++_rangeReads == 3 && distanceText() == tr("measuring...")) {
-        _setDistanceText(tr("no reply from laser"));
-        _logCommand(tr("Laser: no reply in 3 s"));
+    _sendRangeQuery(QString());
+    if (++_rangeReads == kRangeNoReplyReads && !_rangeReplied) {
+        const QString last = _rangeLastRaw.isEmpty() ? tr("camera sent nothing") : tr("camera sent %1").arg(QString::fromLatin1(_rangeLastRaw));
+        _setDistanceText(tr("no reply from laser (%1)").arg(last));
+        _logCommand(tr("Laser: no reply in 3 s (%1)").arg(last));
     }
+}
+
+// The camera's laser answer does not always carry a valid length digit and checksum, and Skydroid's app
+// checks neither: it takes the four hex digits after "SLR" in any "#TP" datagram. Done the same way here,
+// before the strict frame parser, which would drop such an answer.
+void SkydroidGimbalCamera::_handleRangeDatagram(const QByteArray& datagram)
+{
+    const QByteArray upper = datagram.trimmed().toUpper();
+    if (!upper.contains("#TP")) {
+        return;
+    }
+    const int idAt = upper.indexOf(kIdRange);
+    if (idAt < 0) {
+        if (!_rangeReplied && upper.contains("ERE")) {
+            _rangeLastRaw = datagram.trimmed().left(40);
+        }
+        return;
+    }
+    _rangeLastRaw = datagram.trimmed().left(40);
+    bool ok = false;
+    const int tenths = upper.mid(idAt + 3, 4).toInt(&ok, 16);
+    if (!ok || upper.size() < idAt + 7) {
+        return;
+    }
+    if (!_rangeReplied) {
+        _logCommand(QStringLiteral("RX %1").arg(QString::fromLatin1(_rangeLastRaw)));
+    }
+    _rangeReplied = true;
+    _setDistanceText(tenths > 0 ? tr("%1 m").arg(tenths / 10.0, 0, 'f', 1) : tr("no target"));
 }
 
 // ---------------------------------------------------------------------------- Lens
@@ -261,45 +297,60 @@ void SkydroidGimbalCamera::_setDigitalZoom(int level)
     emit notice(tr("Zoom %1x").arg(level));
 }
 
-// The zoom is a level, so the limits are reached at once
-void SkydroidGimbalCamera::zoomToMax()
+// The C11, C13 and C14 zoom themselves with step commands (Skydroid's app zooms only these models), so the
+// zoomed picture is also what is recorded and streamed from the camera; magnifying on screen would show
+// only on this device. The C10 and C12 have no zoom of their own and keep the on-screen zoom.
+bool SkydroidGimbalCamera::_cameraStepZoom() const
 {
+    return _model.startsWith("C11") || _model.startsWith("C13") || _model.startsWith("C14");
+}
+
+void SkydroidGimbalCamera::_startZoom(int direction)
+{
+    _zoomDirection = direction;
+    if (_cameraStepZoom()) {
+        _setScreenZoom(1.0);
+        _send(kAddressImage, true, kIdDigitalZoom, direction > 0 ? kZoomStepIn : kZoomStepOut, direction > 0 ? tr("Zoom in") : tr("Zoom out"));
+        _zoomTimer.start(kZoomStepMs);
+        return;
+    }
+    _sendZoom(direction > 0 ? 0x02 : 0x01, true);
+    _stepDigitalZoom();
+    _zoomTimer.start(kZoomResendMs);
+}
+
+// Cameras with a zoom level go straight to the last (or first) level; the step-zoom models run until
+// the lens stops
+void SkydroidGimbalCamera::_zoomToLimit(int direction)
+{
+    if (_cameraStepZoom()) {
+        if (direction > 0) {
+            DhakshaGimbalCamera::zoomToMax();
+        } else {
+            DhakshaGimbalCamera::zoomToMin();
+        }
+        return;
+    }
     cancelZoomTravel();
     _zoomTimer.stop();
     _zoomDirection = 0;
     _maxZoomShown = false;
-    _setDigitalZoom(kMaxZoom);
+    _setDigitalZoom(direction > 0 ? kMaxZoom : 1);
 }
 
-void SkydroidGimbalCamera::zoomToMin()
-{
-    cancelZoomTravel();
-    _zoomTimer.stop();
-    _zoomDirection = 0;
-    _maxZoomShown = false;
-    _setDigitalZoom(1);
-}
-
-void SkydroidGimbalCamera::zoomIn()
-{
-    _zoomDirection = 1;
-    _sendZoom(0x02, true);
-    _stepDigitalZoom();
-    _zoomTimer.start();
-}
-
-void SkydroidGimbalCamera::zoomOut()
-{
-    _zoomDirection = -1;
-    _sendZoom(0x01, true);
-    _stepDigitalZoom();
-    _zoomTimer.start();
-}
+void SkydroidGimbalCamera::zoomToMax()  { _zoomToLimit(1); }
+void SkydroidGimbalCamera::zoomToMin()  { _zoomToLimit(-1); }
+void SkydroidGimbalCamera::zoomIn()     { _startZoom(1); }
+void SkydroidGimbalCamera::zoomOut()    { _startZoom(-1); }
 
 void SkydroidGimbalCamera::zoomStop()
 {
     _zoomTimer.stop();
     _zoomDirection = 0;
+    if (_cameraStepZoom()) {
+        _logCommand(tr("Zoom stop"));
+        return;
+    }
     _sendZoom(0x00, true);
 }
 void SkydroidGimbalCamera::focusIn()    { _send(kAddressLens, true, kIdFocus, 0x01, tr("Focus near")); }
@@ -402,6 +453,9 @@ void SkydroidGimbalCamera::_pollStatus()
     _send(kAddressImage, false, kIdRecord, 0x00);
     if (_pollCount++ % 5 == 0) {
         _send(kAddressImage, false, kIdSdCard, 0x00);
+        if (_model.isEmpty()) {
+            _send(kAddressImage, false, kIdModel, 0x00);
+        }
     }
 
     if (connected() && (!_lastReceive.isValid() || _lastReceive.elapsed() > kConnectionTimeoutMs)) {
@@ -415,6 +469,9 @@ void SkydroidGimbalCamera::_readBytes()
         QByteArray datagram;
         datagram.resize(static_cast<int>(_socket->pendingDatagramSize()));
         _socket->readDatagram(datagram.data(), datagram.size());
+        if (rangingActive()) {
+            _handleRangeDatagram(datagram);
+        }
         _rxBuffer.append(datagram);
     }
 
@@ -490,17 +547,13 @@ void SkydroidGimbalCamera::_handleFrame(const QByteArray& id, const QByteArray& 
         return;
     }
 
-    _logCommand(QStringLiteral("RX %1 %2").arg(QString::fromLatin1(id), QString::fromLatin1(data)));
-
     if (id == kIdRange) {
-        if (data.toUpper().startsWith("ERR")) {
-            _setDistanceText(tr("no echo"));
-            return;
-        }
-        bool ok = false;
-        const double metres = data.trimmed().toDouble(&ok);
-        if (ok && data.size() > 2) {
-            _setDistanceText(tr("%1 m").arg(metres, 0, 'f', 1));
-        }
+        // Shown by _handleRangeDatagram
+        return;
     }
+    if (id == kIdModel && _model.isEmpty()) {
+        _model = data.trimmed().toUpper();
+    }
+
+    _logCommand(QStringLiteral("RX %1 %2").arg(QString::fromLatin1(id), QString::fromLatin1(data)));
 }
