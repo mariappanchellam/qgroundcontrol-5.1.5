@@ -43,8 +43,8 @@ Item {
     // and the small map / video box: 1.0 on a screen 30 text lines high, limited so they stay usable
     readonly property real _fit:    Math.max(0.65, Math.min(1.5, height / (ScreenTools.defaultFontPixelHeight * 30)))
     property real   _margin:        ScreenTools.defaultFontPixelHeight / 2 * _fit
-    property real   _buttonSize:    ScreenTools.defaultFontPixelHeight * 2.8 * _fit
-    property real   _smallButton:   ScreenTools.defaultFontPixelHeight * 2.3 * _fit
+    property real   _buttonSize:    ScreenTools.defaultFontPixelHeight * 3.2 * _fit
+    property real   _smallButton:   ScreenTools.defaultFontPixelHeight * 2.6 * _fit
     property real   _joystickSize:  ScreenTools.defaultFontPixelHeight * 5.5 * _fit
     property int    _recordSeconds: 0
 
@@ -73,7 +73,7 @@ Item {
 
         QGCColoredImage {
             anchors.centerIn:   parent
-            width:              parent.width * 0.58
+            width:              parent.width * 0.62
             height:             width
             source:             _iconPath + button.icon + ".svg"
             sourceSize.height:  height
