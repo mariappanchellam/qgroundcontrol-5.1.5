@@ -85,13 +85,8 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
                 QStringLiteral("%1_unittest_%2").arg(QGC_APP_NAME).arg(QCoreApplication::applicationPid());
         }
     } else {
-#ifdef QGC_DAILY_BUILD
-        // This gives daily builds their own separate settings space. Allowing you to use daily and stable builds
-        // side by side without daily screwing up your stable settings.
-        applicationName = QStringLiteral("%1 Daily").arg(QGC_APP_NAME);
-#else
-        applicationName = QGC_APP_NAME;
-#endif
+        // DhakshaGroundControl: one name everywhere it is shown, in messages and as the save folder
+        applicationName = QStringLiteral("Dhaksha GCS");
     }
     setApplicationName(applicationName);
     setDesktopFileName(QGC_PACKAGE_NAME);
@@ -101,6 +96,7 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
 
     // Set settings format
     QSettings::setDefaultFormat(QSettings::IniFormat);
+    _adoptEarlierSettings();
     QSettings settings;
     qCDebug(QGCApplicationLog) << "Settings location" << settings.fileName()
                                << "Is writable?:" << settings.isWritable();
@@ -170,6 +166,31 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
 #ifndef QGC_DAILY_BUILD
     _checkForNewVersion();
 #endif
+}
+
+// The app was called QGroundControl (Daily) before it was named Dhaksha GCS. Settings are kept under the
+// app's name, so on the first start under the new name the operator's earlier settings are carried over.
+void QGCApplication::_adoptEarlierSettings()
+{
+    if (_runningUnitTests || _simpleBootTest) {
+        return;
+    }
+    QSettings current;
+    if (!current.allKeys().isEmpty()) {
+        return;
+    }
+    for (const QString& earlierName : { QStringLiteral("%1 Daily").arg(QGC_APP_NAME), QString(QGC_APP_NAME) }) {
+        const QSettings earlier(QSettings::IniFormat, QSettings::UserScope, organizationName(), earlierName);
+        const QStringList keys = earlier.allKeys();
+        if (keys.isEmpty()) {
+            continue;
+        }
+        for (const QString& key : keys) {
+            current.setValue(key, earlier.value(key));
+        }
+        current.sync();
+        return;
+    }
 }
 
 void QGCApplication::setLanguage()

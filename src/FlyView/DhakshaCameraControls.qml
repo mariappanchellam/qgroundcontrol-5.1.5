@@ -9,13 +9,15 @@
  *                centre, the faster the gimbal turns, up to the speed set
  *                under settings)
  *   right:       centre, full down, maximum zoom in, minimum zoom out, photos
- *                (saved frames and saving the current one), day + night side
+ *                (saved frames, saving the current one, recording the video
+ *                on this unit), day + night side
  *                by side (cameras with a night stream) and settings
  *                AI objects button at the top of the left column while AI
  *                follow is on; it opens the list of object categories
  * The joystick can be hidden under settings; the gimbal is then turned by
  * dragging on the video (FlyViewVideo.qml).
- *   top centre:  connection, day / night camera (when there is a night camera)
+ *   top centre:  connection, day / night camera (when there is a night camera),
+ *                laser rangefinder (Skydroid C14) with the distance under it
  * A small label under the top row shows recording time and other
  * confirmations. Works with any DhakshaGimbalCamera; the vendor protocol
  * lives in the C++ camera classes.
@@ -171,6 +173,18 @@ Item {
                     notify(DhakshaCameraManager.nightView ? qsTr("Night camera") : qsTr("Day camera"))
                 }
             }
+            // Laser rangefinder (Skydroid C14): on = continuous ranging, the distance shows below
+            IconButton {
+                width:          _smallButton
+                visible:        _camera && _camera.rangefinderSupported
+                icon:           "laser"
+                active:         _camera && _camera.rangingActive
+                activeColor:    _red
+                clickAction:    function() {
+                    _camera.toggleRanging()
+                    notify(_camera.rangingActive ? qsTr("Laser on") : qsTr("Laser off"))
+                }
+            }
         }
 
         // Recording time stays; other confirmations fade after 2 s
@@ -191,6 +205,24 @@ Item {
                     color:              "white"
                     font.bold:          true
                     text:               "● REC " + Math.floor(_recordSeconds / 60) + ":" + ("0" + (_recordSeconds % 60)).slice(-2)
+                }
+            }
+            Rectangle {
+                visible:        _camera && _camera.rangingActive && _camera.distanceText !== ""
+                width:          rangeText.width + height
+                height:         rangeText.height + _margin
+                radius:         height / 2
+                color:          "#C0202020"
+                border.color:   _red
+
+                QGCLabel {
+                    id:                 rangeText
+                    anchors.centerIn:   parent
+                    color:              "white"
+                    font.bold:          true
+                    text:               _camera ? qsTr("Laser %1").arg(_camera.distanceText) : ""
+                    width:              Math.min(implicitWidth, ScreenTools.defaultFontPixelWidth * 60)
+                    wrapMode:           Text.WordWrap
                 }
             }
             Rectangle {
@@ -556,6 +588,33 @@ Item {
                         QGCButton {
                             text:       qsTr("Close")
                             onClicked:  photoScreen.visible = false
+                        }
+                    }
+                    // The running video saved as a file on this unit, under the name above. The video is
+                    // written by the standard player; the fast player draws straight from the decoder and
+                    // has nothing to write a file from.
+                    Row {
+                        spacing: _margin
+
+                        QGCButton {
+                            text:       QGroundControl.videoManager.recording ? qsTr("Stop recording") : qsTr("Record video")
+                            onClicked: {
+                                if (QGroundControl.videoManager.recording) {
+                                    QGroundControl.videoManager.stopRecording()
+                                    notify(qsTr("Video saved"))
+                                } else if (DhakshaCameraManager.nativeVideoActive) {
+                                    notify(qsTr("To record here, set Video Player to Standard in the camera settings"))
+                                } else {
+                                    QGroundControl.videoManager.startRecording(nameField.text)
+                                }
+                            }
+                        }
+                        QGCLabel {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible:                QGroundControl.videoManager.recording
+                            color:                  "#FF5252"
+                            font.bold:              true
+                            text:                   qsTr("● Recording")
                         }
                     }
                     QGCLabel {

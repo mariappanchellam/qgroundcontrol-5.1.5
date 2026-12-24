@@ -61,7 +61,7 @@ Rectangle {
             QGCComboBox {
                 Layout.preferredWidth:  _fieldWidth
                 visible:                DhakshaCameraManager.vendor === 1
-                model:                  [ qsTr("YPR (other Topotek cameras)"), qsTr("GSY / GSP (Skydroid C10 / C13)") ]
+                model:                  [ qsTr("YPR (other Topotek cameras)"), qsTr("GSY / GSP (Skydroid C10 / C14)") ]
                 currentIndex:           DhakshaCameraManager.skydroidGimbalStyle
                 onActivated:            (index) => DhakshaCameraManager.skydroidGimbalStyle = index
             }
@@ -107,7 +107,7 @@ Rectangle {
             QGCComboBox {
                 Layout.preferredWidth:  _fieldWidth * 1.6
                 visible:                DhakshaCameraManager.nativeVideoSupported
-                model:                  [ qsTr("Fast (hardware decoder straight to screen)"), qsTr("Standard (QGroundControl)") ]
+                model:                  [ qsTr("Fast (hardware decoder straight to screen)"), qsTr("Standard") ]
                 currentIndex:           DhakshaCameraManager.nativeVideo ? 0 : 1
                 onActivated:            (index) => DhakshaCameraManager.nativeVideo = (index === 0)
             }

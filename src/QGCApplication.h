@@ -125,6 +125,8 @@ private slots:
     void _showDelayedAppMessages();
 
 private:
+    /// Carries the settings saved under the app's earlier name over to its present one
+    void _adoptEarlierSettings();
     bool compressEvent(QEvent *event, QObject *receiver, QPostEventList *postedEvents) final;
 
     bool _initVideo();

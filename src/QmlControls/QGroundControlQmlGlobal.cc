@@ -375,6 +375,5 @@ QString QGroundControlQmlGlobal::telemetryFileExtension() const
 
 QString QGroundControlQmlGlobal::appName()
 {
-    // Display name only; QCoreApplication::applicationName() still keys settings and save paths
-    return QStringLiteral("DhakshaGroundControl");
+    return QStringLiteral("Dhaksha GCS");
 }
