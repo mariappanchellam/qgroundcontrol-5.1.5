@@ -90,12 +90,12 @@ Rectangle {
             }
 
             QGCLabel {
-                text:       qsTr("AI Follow")
+                text:       qsTr("AI Target Lock")
                 visible:    DhakshaCameraManager.vendor !== 0
             }
             QGCCheckBox {
                 visible:    DhakshaCameraManager.vendor !== 0
-                text:       qsTr("Box a target on the video, the gimbal follows it")
+                text:       qsTr("Box a target on the video, the gimbal keeps it centred")
                 checked:    DhakshaCameraManager.aiFollowEnabled
                 onClicked:  DhakshaCameraManager.aiFollowEnabled = checked
             }

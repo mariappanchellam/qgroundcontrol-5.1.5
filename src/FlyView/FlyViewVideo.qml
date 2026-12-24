@@ -202,7 +202,7 @@ Item {
             for (var i = 0; i < found.length; i++) {
                 var object = found[i]
                 if (tapX >= object.x && tapX <= object.x + object.width && tapY >= object.y && tapY <= object.y + object.height) {
-                    followMessage.show(qsTr("Following %1").arg(object.label))
+                    followMessage.show(qsTr("Locked on %1").arg(object.label))
                     targetTracker.start(object.x, object.y, object.width, object.height)
                     return
                 }
@@ -431,7 +431,7 @@ Item {
                     preventStealing:    true
                     onClicked: {
                         targetTracker.stop()
-                        followMessage.show(qsTr("AI follow stopped"))
+                        followMessage.show(qsTr("Target lock released"))
                     }
                 }
             }
@@ -439,7 +439,7 @@ Item {
             QGCLabel {
                 anchors.bottom:     parent.top
                 anchors.left:       parent.left
-                text:               targetTracker.lost ? qsTr("Searching") : qsTr("Following")
+                text:               targetTracker.lost ? qsTr("Reacquiring") : qsTr("Locked")
                 color:              "white"
                 font.bold:          true
                 style:              Text.Outline
@@ -454,8 +454,8 @@ Item {
         anchors.bottom:             parent.bottom
         anchors.bottomMargin:       ScreenTools.defaultFontPixelHeight * 5.5
         visible:                    _root._aiFollowOffered && !targetTracker.active && !followMessage.visible
-        text:                       targetTracker.detections.length > 0 ? qsTr("AI follow: touch a boxed object, or drag a box round the target")
-                                                                         : qsTr("AI follow: drag a box round the target")
+        text:                       targetTracker.detections.length > 0 ? qsTr("AI Target Lock: touch a boxed object, or drag a box round the target")
+                                                                         : qsTr("AI Target Lock: drag a box round the target")
         color:                      "white"
         style:                      Text.Outline
         styleColor:                 "black"

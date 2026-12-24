@@ -72,6 +72,8 @@ void DhakshaTargetTracker::stop()
     _grabResult.reset();
     _core.clear();
     _pendingTarget = QRectF();
+    _relocking = false;
+    _targetCategory = -1;
     _stopGimbal();
     _setLost(false);
     _active = false;
@@ -109,6 +111,24 @@ void DhakshaTargetTracker::_frameReady()
     const int width  = grey.width();
     const int height = grey.height();
 
+    if (!_pendingTarget.isEmpty() && _relocking) {
+        // The recognised object's box replaces the one being followed; if it cannot be used the lock stays
+        // as it was
+        const QRectF box = _pendingTarget;
+        _pendingTarget = QRectF();
+        _relocking = false;
+        DhakshaTrackerCore corrected;
+        if (corrected.setTarget(grey.constBits(), width, height, grey.bytesPerLine(),
+                                qRound(box.x() * width), qRound(box.y() * height),
+                                qRound(box.width() * width), qRound(box.height() * height))) {
+            _core = corrected;
+            _setLost(false);
+            _target = box;
+            emit targetChanged();
+            return;
+        }
+    }
+
     if (!_pendingTarget.isEmpty()) {
         const QRectF box = _pendingTarget;
         _pendingTarget = QRectF();
@@ -116,7 +136,7 @@ void DhakshaTargetTracker::_frameReady()
                                             qRound(box.x() * width), qRound(box.y() * height),
                                             qRound(box.width() * width), qRound(box.height() * height));
         if (!picked) {
-            emit message(tr("Nothing to follow in that box. Box a larger area with some detail."));
+            emit message(tr("Nothing to lock on in that box. Box a larger area with some detail."));
             stop();
             return;
         }
@@ -145,7 +165,7 @@ void DhakshaTargetTracker::_frameReady()
     }
     if (_lostTime.elapsed() > _giveUpMSecs) {
         qCDebug(DhakshaFollowLog) << "target lost";
-        emit message(tr("Target lost. Box it again to follow."));
+        emit message(tr("Target lost. Box it again to lock on."));
         stop();
     }
 }
@@ -233,8 +253,8 @@ void DhakshaTargetTracker::_clearDetections()
 
 void DhakshaTargetTracker::_detectGrab()
 {
-    // Nothing is looked for while a target is followed, and one picture is worked on at a time
-    if (!_detecting || _active || _detectGrabResult || _detectWatcher.isRunning()) {
+    // One picture is worked on at a time. While a target is followed the answer keeps the lock on it
+    if (!_detecting || _detectGrabResult || _detectWatcher.isRunning()) {
         return;
     }
     if (!_source || !_source->isVisible() || _source->width() < 1 || _source->height() < 1) {
@@ -255,7 +275,7 @@ void DhakshaTargetTracker::_detectFrameReady()
     }
     const QImage picture = _detectGrabResult->image();
     _detectGrabResult.reset();
-    if (!_detecting || _active || picture.isNull() || _detectWatcher.isRunning()) {
+    if (!_detecting || picture.isNull() || _detectWatcher.isRunning()) {
         return;
     }
     const QVector<bool> enabled = DhakshaCameraManager::instance()->detectionEnabledFlags();
@@ -265,7 +285,11 @@ void DhakshaTargetTracker::_detectFrameReady()
 
 void DhakshaTargetTracker::_detectDone()
 {
-    if (!_detecting || _active) {
+    if (!_detecting) {
+        return;
+    }
+    if (_active) {
+        _relock(_detectWatcher.result());
         return;
     }
     const QStringList names = DhakshaObjectDetector::categoryNames();
@@ -290,4 +314,58 @@ void DhakshaTargetTracker::_detectDone()
     }
     _detections = detections;
     emit detectionsChanged();
+}
+
+// Keeps the lock on a recognised object. The first time an object of a ticked category covers the box
+// well, that category becomes the target's; from then on the box is moved on to the object of that
+// category that best matches it, which corrects creep and follows the target's size. A target that is
+// not a recognised object is followed by its picture alone, as before.
+void DhakshaTargetTracker::_relock(const QVector<DhakshaObjectDetector::Object>& objects)
+{
+    if (!_pendingTarget.isEmpty() || _target.isEmpty()) {
+        return;
+    }
+    auto overlap = [this](const QRectF& box) {
+        const QRectF shared = box.intersected(_target);
+        if (shared.isEmpty()) {
+            return 0.0;
+        }
+        const double sharedArea = shared.width() * shared.height();
+        return sharedArea / (box.width() * box.height() + _target.width() * _target.height() - sharedArea);
+    };
+
+    const DhakshaObjectDetector::Object* best = nullptr;
+    double bestOverlap = 0;
+    for (const DhakshaObjectDetector::Object& object : objects) {
+        if (_targetCategory >= 0 && object.category != _targetCategory) {
+            continue;
+        }
+        const double shared = overlap(object.rect);
+        if (shared > bestOverlap) {
+            bestOverlap = shared;
+            best = &object;
+        }
+    }
+    if (!best) {
+        return;
+    }
+    if (_targetCategory < 0) {
+        if (bestOverlap < _learnOverlap) {
+            return;
+        }
+        _targetCategory = best->category;
+        qCDebug(DhakshaFollowLog) << "target recognised as category" << _targetCategory;
+    }
+    if (bestOverlap < _relockOverlap) {
+        return;
+    }
+    // Left alone when the box already sits on the object
+    const QPointF shift = best->rect.center() - _target.center();
+    const double moved   = qMax(qAbs(shift.x()) / _target.width(), qAbs(shift.y()) / _target.height());
+    const double resized = qMax(qAbs(best->rect.width() / _target.width() - 1), qAbs(best->rect.height() / _target.height() - 1));
+    if (moved < _relockChange && resized < _relockChange) {
+        return;
+    }
+    _pendingTarget = best->rect;
+    _relocking = true;
 }

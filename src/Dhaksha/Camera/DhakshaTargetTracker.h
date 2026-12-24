@@ -8,6 +8,10 @@
  * times a second at a small size, DhakshaTrackerCore finds the target in each, and the offset
  * of the target from the middle becomes a yaw and pitch speed.
  *
+ * Where object recognition is built in, it keeps the lock true: when the target is a recognised
+ * object, the box is put back on that object twice a second, so it does not creep off the target
+ * and it follows the target's size as it comes nearer or goes away.
+ *
  ****************************************************************************/
 
 #pragma once
@@ -84,6 +88,7 @@ private:
     void _stopGimbal();
     void _setLost   (bool lost);
     void _clearDetections();
+    void _relock    (const QVector<DhakshaObjectDetector::Object>& objects);
 
     QPointer<QQuickItem>                    _source;
     QSharedPointer<QQuickItemGrabResult>    _grabResult;
@@ -104,10 +109,15 @@ private:
     QTimer                                  _detectTimer;
     QVariantList                            _detections;
     bool                                    _detecting  = false;
+    int                                     _targetCategory = -1;   ///< Object category of the target, once recognised
+    bool                                    _relocking  = false;    ///< _pendingTarget corrects the lock, it is not a new pick
 
     static constexpr int    _pictureWidth   = 320;  ///< Pictures are searched at this width
     static constexpr int    _detectWidth    = 416;  ///< Pictures given to the object recognition
     static constexpr int    _detectIntervalMSecs = 500;
+    static constexpr double _learnOverlap   = 0.45; ///< A recognised object covering the box this well gives the target its category
+    static constexpr double _relockOverlap  = 0.25; ///< The box is only moved on to an object it still shares this much with
+    static constexpr double _relockChange   = 0.12; ///< ...and only when that moves or resizes it by more than this share of its size
     static constexpr int    _intervalMSecs  = 120;
     static constexpr int    _giveUpMSecs    = 5000; ///< Target not seen for this long: follow ends
     static constexpr int    _holdMSecs      = 600;  ///< Target not seen for this long: gimbal stops

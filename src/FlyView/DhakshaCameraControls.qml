@@ -920,12 +920,12 @@ Item {
                 }
                 QGCCheckBox {
                     anchors.horizontalCenter:   parent.horizontalCenter
-                    text:                       qsTr("AI follow: box a target on the video")
+                    text:                       qsTr("AI Target Lock: box a target on the video")
                     textColor:                  "white"
                     checked:                    DhakshaCameraManager.aiFollowEnabled
                     onClicked: {
                         DhakshaCameraManager.aiFollowEnabled = checked
-                        notify(checked ? qsTr("AI follow on: drag a box round the target") : qsTr("AI follow off"))
+                        notify(checked ? qsTr("AI Target Lock on: drag a box round the target") : qsTr("AI Target Lock off"))
                     }
                 }
                 Row {
