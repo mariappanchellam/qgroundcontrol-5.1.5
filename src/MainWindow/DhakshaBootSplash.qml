@@ -3,8 +3,10 @@
  * Dhaksha boot screen.
  *
  * Continues the static Android launch image (same colour, same logo size and
- * position) with a quadcopter flight animation and a simulated loading bar,
- * then fades out and emits finished(). Tap anywhere to skip.
+ * position): the logo goes faint, a quadcopter is built over it from arms
+ * that come in from the corners, turns once and flies straight up, and the
+ * logo comes back, with a simulated loading bar. Then it fades out and emits
+ * finished(). Tap anywhere to skip.
  *
  ****************************************************************************/
 
@@ -12,12 +14,12 @@ import QtQuick
 
 Rectangle {
     id:     root
-    color:  "#D0E600"
+    color:  "#99FF33"
 
     signal finished()
 
     /// Total length of the simulated boot sequence (ms), excluding the fade out.
-    property int duration: 6000
+    property int duration: 4500
 
     property real   _progress:  0
     property bool   _finishing: false
@@ -51,76 +53,125 @@ Rectangle {
         fillMode:           Image.PreserveAspectFit
         smooth:             true
         mipmap:             true
+        // Faint while the drone is built over it, back to full once the drone has left
+        opacity:            root._t < 1 ? 1 - 0.82 * root._part(0.05, 0.3) : 0.18 + 0.82 * root._part(3.0, 3.6)
     }
 
     // ---------------------------------------------------------------- Drone
-    Item {
-        id:         shadow
-        width:      drone.width
-        height:     drone.height
-        x:          drone.x + drone.width * 0.18 * drone.scale
-        y:          drone.y + drone.height * 0.28 * drone.scale
-        rotation:   drone.rotation
-        scale:      drone.scale * 0.92
-        opacity:    0.16
-        visible:    drone.visible
 
-        Image {
-            anchors.fill:       parent
-            source:             "/res/DhakshaDroneBody.svg"
-            sourceSize.width:   width
-            sourceSize.height:  height
-            smooth:             true
-        }
-    }
+    // The drone is built in the middle of the screen, over the faint logo: the body is waiting, the four
+    // arms arrive one at a time from the corners and click on, the propellers spin up, the drone makes
+    // one full turn and then flies straight up and out of the top. Everything is worked out from _t, the
+    // time in seconds since the animation began.
+    property real _t: 0
+
+    function _part(from, to) { return Math.max(0, Math.min(1, (_t - from) / (to - from))) }
+    function _easeOut(x)     { return 1 - Math.pow(1 - x, 3) }
+    function _easeIn(x)      { return x * x * x }
+    function _easeInOut(x)   { return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2 }
+
+    readonly property real _unit:   root._minDim * 0.2                       // length of one arm
+    readonly property real _spinUp: _part(1.5, 2.0)
+    readonly property real _turn:   _easeInOut(_part(2.0, 2.8))
+    readonly property real _climb:  _easeIn(_part(2.8, 3.5))
+    readonly property color _ink:   "#000000"
 
     Item {
         id:         drone
-        width:      Math.max(90, root._minDim * 0.17)
-        height:     width
-        x:          -width * 2
-        y:          root.height
-        scale:      0.7
+        x:          root.width / 2
+        y:          root.height / 2 - root._climb * root.height * 0.95
+        rotation:   root._turn * 360
+        scale:      1 + 0.15 * root._spinUp
 
-        readonly property real _propSize: width * 0.40
+        Repeater {
+            // Top left, top right, bottom right, bottom left
+            model: [ -135, -45, 45, 135 ]
 
-        Image {
-            anchors.fill:       parent
-            source:             "/res/DhakshaDroneBody.svg"
-            sourceSize.width:   width
-            sourceSize.height:  height
-            smooth:             true
-            mipmap:             true
+            Item {
+                id: arm
+
+                required property int  index
+                required property real modelData
+
+                readonly property real _angle:   modelData * Math.PI / 180
+                readonly property real _arrived: root._easeOut(root._part(0.15 + index * 0.3, 0.45 + index * 0.3))
+                readonly property real _click:   root._part(0.45 + index * 0.3, 0.7 + index * 0.3)
+                readonly property real _away:    root.width * 0.62 * (1 - _arrived)
+
+                // A ring where the arm clicks on to the body
+                Rectangle {
+                    x:              Math.cos(arm._angle) * root._unit * 0.3 - width / 2
+                    y:              Math.sin(arm._angle) * root._unit * 0.3 - height / 2
+                    width:          root._unit * (0.2 + 0.8 * arm._click)
+                    height:         width
+                    radius:         width / 2
+                    color:          "transparent"
+                    border.color:   root._ink
+                    border.width:   3
+                    opacity:        0.5 * (1 - arm._click)
+                    visible:        arm._click > 0 && arm._click < 1
+                }
+
+                Item {
+                    x:          Math.cos(arm._angle) * arm._away
+                    y:          Math.sin(arm._angle) * arm._away
+                    rotation:   arm.modelData
+
+                    Rectangle {
+                        x:      root._unit * 0.28
+                        y:      -height / 2
+                        width:  root._unit * 0.54
+                        height: root._unit * 0.13
+                        radius: height / 2
+                        color:  root._ink
+                    }
+                    Rectangle {
+                        x:      root._unit * 0.82 - width / 2
+                        y:      -height / 2
+                        width:  root._unit * 0.3
+                        height: width
+                        radius: width / 2
+                        color:  root._ink
+                    }
+                    Image {
+                        x:                  root._unit * 0.82 - width / 2
+                        y:                  -height / 2
+                        width:              root._unit * 0.92
+                        height:             width
+                        source:             "/res/DhakshaDronePropeller.svg"
+                        sourceSize.width:   width
+                        sourceSize.height:  height
+                        smooth:             true
+                        // Slow at first, faster and faster once the drone is built
+                        rotation:           (arm.index % 2 ? -1 : 1) * (root._t * 200 + Math.pow(Math.max(0, root._t - 1.5), 2) * 3000)
+                    }
+                    Rectangle {
+                        x:      root._unit * 0.82 - width / 2
+                        y:      -height / 2
+                        width:  root._unit * 0.1
+                        height: width
+                        radius: width / 2
+                        color:  root.color
+                    }
+                }
+            }
         }
 
-        // Motor positions in DhakshaDroneBody.svg: 42 and 158 on a 200 grid.
-        Repeater {
-            model: [
-                { px: 0.21, py: 0.21, dir:  1 },
-                { px: 0.79, py: 0.21, dir: -1 },
-                { px: 0.21, py: 0.79, dir: -1 },
-                { px: 0.79, py: 0.79, dir:  1 }
-            ]
+        Rectangle {
+            x:      -width / 2
+            y:      -height / 2
+            width:  root._unit * 0.74
+            height: root._unit * 0.52
+            radius: root._unit * 0.18
+            color:  root._ink
 
-            Image {
-                width:              drone._propSize
-                height:             width
-                x:                  drone.width  * modelData.px - width  / 2
-                y:                  drone.height * modelData.py - height / 2
-                source:             "/res/DhakshaDronePropeller.svg"
-                sourceSize.width:   width
-                sourceSize.height:  height
-                smooth:             true
-
-                // Animators run on the render thread, so the props keep
-                // spinning smoothly even while the UI thread is busy loading.
-                RotationAnimator on rotation {
-                    from:       0
-                    to:         360 * modelData.dir
-                    duration:   180
-                    loops:      Animation.Infinite
-                    running:    true
-                }
+            Rectangle {
+                x:      root._unit * 0.13
+                y:      (parent.height - height) / 2
+                width:  root._unit * 0.28
+                height: root._unit * 0.12
+                radius: height / 2
+                color:  root.color
             }
         }
     }
@@ -157,7 +208,7 @@ Rectangle {
             spacing:                    track.height
 
             Text {
-                text:           root._progress < 0.20 ? qsTr("Starting DhakshaGroundControl…")
+                text:           root._progress < 0.20 ? qsTr("Starting Dhaksha GCS…")
                               : root._progress < 0.45 ? qsTr("Initializing communication links…")
                               : root._progress < 0.70 ? qsTr("Loading maps and flight tools…")
                               : root._progress < 0.95 ? qsTr("Preparing for takeoff…")
@@ -176,9 +227,6 @@ Rectangle {
     }
 
     // ------------------------------------------------------------- Timeline
-    readonly property real _landX: root.width  / 2
-    readonly property real _landY: Math.max(drone.height * 0.6, logo.y - drone.height * 0.62)
-
     SequentialAnimation {
         id:         bootSequence
         running:    true
@@ -195,58 +243,12 @@ Rectangle {
                 duration:       root.duration - 250
                 easing.type:    Easing.InOutQuad
             }
-
-            SequentialAnimation {
-                // Take off, sweep across, loop around the logo and come in to land above it.
-                ParallelAnimation {
-                    PathAnimation {
-                        target:                     drone
-                        duration:                   root.duration * 0.72
-                        easing.type:                Easing.InOutSine
-                        anchorPoint:                Qt.point(drone.width / 2, drone.height / 2)
-                        orientation:                PathAnimation.RightFirst
-                        orientationEntryDuration:   200
-                        orientationExitDuration:    500
-                        endRotation:                -90
-                        path: Path {
-                            startX: -root.width * 0.12;  startY: root.height * 0.88
-                            PathCubic {
-                                x: root.width * 0.28;           y: root.height * 0.22
-                                control1X: root.width * 0.02;   control1Y: root.height * 0.55
-                                control2X: root.width * 0.10;   control2Y: root.height * 0.18
-                            }
-                            PathCubic {
-                                x: root.width * 0.82;           y: root.height * 0.30
-                                control1X: root.width * 0.48;   control1Y: root.height * 0.26
-                                control2X: root.width * 0.68;   control2Y: root.height * 0.02
-                            }
-                            PathCubic {
-                                x: root.width * 0.70;           y: root.height * 0.80
-                                control1X: root.width * 1.00;   control1Y: root.height * 0.55
-                                control2X: root.width * 0.92;   control2Y: root.height * 0.90
-                            }
-                            PathCubic {
-                                x: root._landX;                 y: root._landY
-                                control1X: root.width * 0.40;   control1Y: root.height * 0.70
-                                control2X: root.width * 0.30;   control2Y: root._landY
-                            }
-                        }
-                    }
-
-                    // Altitude cue: climb after take-off, then descend on approach.
-                    SequentialAnimation {
-                        NumberAnimation { target: drone; property: "scale"; from: 0.7;  to: 1.15; duration: root.duration * 0.30; easing.type: Easing.OutQuad }
-                        NumberAnimation { target: drone; property: "scale"; from: 1.15; to: 0.95; duration: root.duration * 0.42; easing.type: Easing.InOutQuad }
-                    }
-                }
-
-                // Hover, then touch down above the logo.
-                SequentialAnimation {
-                    loops: 2
-                    NumberAnimation { target: drone; property: "y"; to: root._landY - drone.height * 0.56; duration: root.duration * 0.05; easing.type: Easing.InOutSine }
-                    NumberAnimation { target: drone; property: "y"; to: root._landY - drone.height * 0.50; duration: root.duration * 0.05; easing.type: Easing.InOutSine }
-                }
-                NumberAnimation { target: drone; property: "scale"; to: 0.82; duration: root.duration * 0.06; easing.type: Easing.OutQuad }
+            NumberAnimation {
+                target:         root
+                property:       "_t"
+                from:           0
+                to:             (root.duration - 250) / 1000
+                duration:       root.duration - 250
             }
         }
 
