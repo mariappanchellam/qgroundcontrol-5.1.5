@@ -508,52 +508,25 @@ Item {
 
             MouseArea { anchors.fill: parent }  // keep touches on the sheet from closing it
 
-            // Left: the frame (captured or a saved one), its name and the buttons
+            // Left: name and buttons at the top, clear of the small map / camera box at the bottom left of the
+            // screen, then the saved frames
             Item {
-                id:                 framePane
+                id:                 listPane
                 anchors.left:       parent.left
                 anchors.top:        parent.top
                 anchors.bottom:     parent.bottom
                 anchors.margins:    _margin
-                width:              parent.width * 0.6
-
-                Image {
-                    id:                 frameImage
-                    anchors.left:       parent.left
-                    anchors.right:      parent.right
-                    anchors.top:        parent.top
-                    anchors.bottom:     frameControls.top
-                    anchors.bottomMargin: _margin
-                    fillMode:           Image.PreserveAspectFit
-                    cache:              false
-                    source:             photoScreen._shown !== "" ? photoScreen._shown
-                                                                 : (photoScreen._frame ? photoScreen._frame.url : "")
-                }
-                QGCLabel {
-                    anchors.centerIn:   frameImage
-                    visible:            frameImage.source == ""
-                    color:              "white"
-                    text:               qsTr("No video to capture")
-                }
+                width:              parent.width * 0.4
 
                 Column {
                     id:             frameControls
                     anchors.left:   parent.left
                     anchors.right:  parent.right
-                    anchors.bottom: parent.bottom
+                    anchors.top:    parent.top
                     spacing:        _margin
 
-                    // A saved frame is on show: its file name
-                    QGCLabel {
-                        visible:    photoScreen._shown !== ""
-                        color:      "white"
-                        width:      parent.width
-                        elide:      Text.ElideMiddle
-                        text:       photoScreen._shown.substring(photoScreen._shown.lastIndexOf("/") + 1)
-                    }
                     Row {
-                        visible:    photoScreen._shown === ""
-                        spacing:    _margin
+                        spacing: _margin
 
                         QGCLabel {
                             anchors.verticalCenter: parent.verticalCenter
@@ -563,12 +536,12 @@ Item {
                         QGCTextField {
                             id:                     nameField
                             anchors.verticalCenter: parent.verticalCenter
-                            width:                  ScreenTools.defaultFontPixelWidth * 28
-                            enabled:                photoScreen._frame !== null
+                            width:                  frameControls.width - x
+                            enabled:                photoScreen._shown === "" && photoScreen._frame !== null
                         }
                     }
                     Row {
-                        spacing: _margin * 2
+                        spacing: _margin
 
                         QGCButton {
                             text:       qsTr("Capture")
@@ -585,32 +558,20 @@ Item {
                             onClicked:  photoScreen.visible = false
                         }
                     }
+                    QGCLabel {
+                        color:      "white"
+                        font.bold:  true
+                        text:       qsTr("Saved photos (%1)").arg(DhakshaCameraManager.photoFiles.length)
+                    }
+                    QGCLabel {
+                        visible:    DhakshaCameraManager.photoFiles.length === 0
+                        color:      "white"
+                        text:       qsTr("None yet")
+                    }
                 }
-            }
 
-            // Right: the saved frames
-            Item {
-                anchors.left:       framePane.right
-                anchors.right:      parent.right
-                anchors.top:        parent.top
-                anchors.bottom:     parent.bottom
-                anchors.margins:    _margin
-
-                QGCLabel {
-                    id:         savedTitle
-                    color:      "white"
-                    font.bold:  true
-                    text:       qsTr("Saved photos (%1)").arg(DhakshaCameraManager.photoFiles.length)
-                }
-                QGCLabel {
-                    anchors.top:        savedTitle.bottom
-                    anchors.topMargin:  _margin
-                    visible:            DhakshaCameraManager.photoFiles.length === 0
-                    color:              "white"
-                    text:               qsTr("None yet")
-                }
                 GridView {
-                    anchors.top:        savedTitle.bottom
+                    anchors.top:        frameControls.bottom
                     anchors.topMargin:  _margin
                     anchors.left:       parent.left
                     anchors.right:      parent.right
@@ -619,6 +580,8 @@ Item {
                     cellWidth:          photoScreen._thumb + _margin
                     cellHeight:         photoScreen._thumb * 0.75 + ScreenTools.defaultFontPixelHeight * 1.4
                     model:              DhakshaCameraManager.photoFiles
+                    // The last row can be scrolled up from under the box at the bottom left of the screen
+                    footer:             Item { width: 1; height: listPane.height * 0.3 }
 
                     delegate: Item {
                         required property string modelData
@@ -656,6 +619,43 @@ Item {
                             onClicked:      photoScreen._shown = parent.modelData
                         }
                     }
+                }
+            }
+
+            // Right: the captured frame, or the saved one that was touched
+            Item {
+                anchors.left:       listPane.right
+                anchors.right:      parent.right
+                anchors.top:        parent.top
+                anchors.bottom:     parent.bottom
+                anchors.margins:    _margin
+
+                QGCLabel {
+                    id:         frameTitle
+                    width:      parent.width
+                    color:      "white"
+                    font.bold:  true
+                    elide:      Text.ElideMiddle
+                    text:       photoScreen._shown !== "" ? photoScreen._shown.substring(photoScreen._shown.lastIndexOf("/") + 1)
+                                                          : qsTr("Current frame")
+                }
+                Image {
+                    id:                 frameImage
+                    anchors.left:       parent.left
+                    anchors.right:      parent.right
+                    anchors.top:        frameTitle.bottom
+                    anchors.topMargin:  _margin / 2
+                    anchors.bottom:     parent.bottom
+                    fillMode:           Image.PreserveAspectFit
+                    cache:              false
+                    source:             photoScreen._shown !== "" ? photoScreen._shown
+                                                                 : (photoScreen._frame ? photoScreen._frame.url : "")
+                }
+                QGCLabel {
+                    anchors.centerIn:   frameImage
+                    visible:            frameImage.source == ""
+                    color:              "white"
+                    text:               qsTr("No video to capture")
                 }
             }
         }
