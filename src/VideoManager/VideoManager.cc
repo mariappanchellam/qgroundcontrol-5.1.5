@@ -369,7 +369,8 @@ void VideoManager::startRecording(const QString &videoFile)
     const QString videoFileUrl = videoFile.isEmpty() ? QDateTime::currentDateTime().toString("yyyy-MM-dd_hh.mm.ss") : videoFile;
     const QString ext = kFileExtension[fileFormat];
 
-    const QString videoFileNameTemplate = savePath + "/" + videoFileUrl + ".%1" + ext;
+    // DhakshaGroundControl: a full path is used as given (the photo screen records beside the photos)
+    const QString videoFileNameTemplate = (QDir::isAbsolutePath(videoFileUrl) ? videoFileUrl : savePath + "/" + videoFileUrl) + ".%1" + ext;
 
     for (VideoReceiver *receiver : std::as_const(_videoReceivers)) {
         if (receiver->isDhakshaPip()) {

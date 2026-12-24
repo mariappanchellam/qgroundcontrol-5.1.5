@@ -136,6 +136,9 @@ public:
     Q_INVOKABLE QString     defaultPhotoName() const;
     /// Where a frame with this name is saved: the name is cleaned, given .jpg and kept from overwriting a file
     Q_INVOKABLE QUrl        photoFileUrl(const QString& name) const;
+    /// Where a video with this name is recorded: in the same folder as the saved frames, without the
+    /// file extension, which the recorder adds
+    Q_INVOKABLE QString     videoFileBase(const QString& name) const;
     bool                    crosshairShown() const;
     void                    setCrosshairShown(bool shown);
     bool                    aiFollowEnabled() const;
@@ -220,6 +223,7 @@ private:
     QString _thermalPaletteKey  () const;
     void _saveDetectionCategories();
     QString _photoFolder        () const;
+    QString _cleanFileName      (const QString& name) const;
     void _saveSettings          ();
     void _createCamera          ();
     void _applyNativeVideo      ();

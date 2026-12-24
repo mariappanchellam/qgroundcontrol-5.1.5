@@ -496,6 +496,18 @@ QString DhakshaCameraManager::defaultPhotoName() const
 
 QUrl DhakshaCameraManager::photoFileUrl(const QString& name) const
 {
+    const QString base = _cleanFileName(name);
+    QDir folder(_photoFolder());
+    folder.mkpath(QStringLiteral("."));
+    QString file = base + QStringLiteral(".jpg");
+    for (int copy = 2; folder.exists(file); copy++) {
+        file = QStringLiteral("%1 (%2).jpg").arg(base).arg(copy);
+    }
+    return QUrl::fromLocalFile(folder.absoluteFilePath(file));
+}
+
+QString DhakshaCameraManager::_cleanFileName(const QString& name) const
+{
     // Only characters every file system takes; an empty name gets the date and time
     static const QRegularExpression unsafe(QStringLiteral("[^A-Za-z0-9 _.()-]"));
     QString base = name.trimmed();
@@ -508,16 +520,14 @@ QUrl DhakshaCameraManager::photoFileUrl(const QString& name) const
             base.chop(extension.size());
         }
     }
-    if (base.isEmpty()) {
-        base = defaultPhotoName();
-    }
+    return base.isEmpty() ? defaultPhotoName() : base;
+}
+
+QString DhakshaCameraManager::videoFileBase(const QString& name) const
+{
     QDir folder(_photoFolder());
     folder.mkpath(QStringLiteral("."));
-    QString file = base + QStringLiteral(".jpg");
-    for (int copy = 2; folder.exists(file); copy++) {
-        file = QStringLiteral("%1 (%2).jpg").arg(base).arg(copy);
-    }
-    return QUrl::fromLocalFile(folder.absoluteFilePath(file));
+    return folder.absoluteFilePath(_cleanFileName(name));
 }
 
 void DhakshaCameraManager::_updatePipVideo()

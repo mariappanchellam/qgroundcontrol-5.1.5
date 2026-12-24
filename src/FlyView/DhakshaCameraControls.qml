@@ -590,7 +590,8 @@ Item {
                             onClicked:  photoScreen.visible = false
                         }
                     }
-                    // The running video saved as a file on this unit, under the name above. The video is
+                    // The running video saved as a file on this unit, in the folder of the saved frames and
+                    // under the name above. The video is
                     // written by the standard player; the fast player draws straight from the decoder and
                     // has nothing to write a file from.
                     Row {
@@ -605,7 +606,7 @@ Item {
                                 } else if (DhakshaCameraManager.nativeVideoActive) {
                                     notify(qsTr("To record here, set Video Player to Standard in the camera settings"))
                                 } else {
-                                    QGroundControl.videoManager.startRecording(nameField.text)
+                                    QGroundControl.videoManager.startRecording(DhakshaCameraManager.videoFileBase(nameField.text))
                                 }
                             }
                         }
