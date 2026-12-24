@@ -5,7 +5,7 @@
  * Continues the static Android launch image (same colour, same logo size and
  * position): the logo goes faint, a quadcopter is built over it from arms
  * that come in from the corners, turns once and flies straight up, and the
- * logo comes back, with a simulated loading bar. Then it fades out and emits
+ * logo comes back, with a line of loading text. Then it fades out and emits
  * finished(). Tap anywhere to skip.
  *
  ****************************************************************************/
@@ -176,54 +176,18 @@ Rectangle {
         }
     }
 
-    // ---------------------------------------------------------- Loading bar
-    Column {
-        id:                         loadingColumn
+    // -------------------------------------------------------- Loading text
+    Text {
         anchors.horizontalCenter:   parent.horizontalCenter
         anchors.bottom:             parent.bottom
         anchors.bottomMargin:       Math.max(24, root.height * 0.07)
-        spacing:                    Math.max(6, root._minDim * 0.015)
-
-        Rectangle {
-            id:             track
-            width:          Math.min(root.width * 0.5, 560)
-            height:         Math.max(8, root._minDim * 0.014)
-            radius:         height / 2
-            color:          "transparent"
-            border.color:   "#000000"
-            border.width:   Math.max(1.5, height * 0.2)
-
-            Rectangle {
-                x:          track.border.width
-                y:          track.border.width
-                height:     track.height - 2 * track.border.width
-                width:      Math.max(height, (track.width - 2 * track.border.width) * root._progress)
-                radius:     height / 2
-                color:      "#000000"
-            }
-        }
-
-        Row {
-            anchors.horizontalCenter:   parent.horizontalCenter
-            spacing:                    track.height
-
-            Text {
-                text:           root._progress < 0.20 ? qsTr("Starting Dhaksha GCS…")
-                              : root._progress < 0.45 ? qsTr("Initializing communication links…")
-                              : root._progress < 0.70 ? qsTr("Loading maps and flight tools…")
-                              : root._progress < 0.95 ? qsTr("Preparing for takeoff…")
-                              :                         qsTr("Ready")
-                color:          "#000000"
-                font.pixelSize: Math.max(12, root._minDim * 0.03)
-            }
-
-            Text {
-                text:           Math.round(root._progress * 100) + "%"
-                color:          "#000000"
-                font.pixelSize: Math.max(12, root._minDim * 0.03)
-                font.bold:      true
-            }
-        }
+        text:           root._progress < 0.20 ? qsTr("Starting Dhaksha GCS…")
+                      : root._progress < 0.45 ? qsTr("Initializing communication links…")
+                      : root._progress < 0.70 ? qsTr("Loading maps and flight tools…")
+                      : root._progress < 0.95 ? qsTr("Preparing for takeoff…")
+                      :                         qsTr("Ready")
+        color:          "#000000"
+        font.pixelSize: Math.max(12, root._minDim * 0.03)
     }
 
     // ------------------------------------------------------------- Timeline
