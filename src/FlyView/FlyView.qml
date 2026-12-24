@@ -106,9 +106,18 @@ Item {
         }
 
         // DhakshaGroundControl: the other camera (day / night) in the PiP box while the video is on the main screen
+        // Side by side (DhakshaCameraManager.splitView) it takes the right half of the screen, under the
+        // widgets, and the main video the left half
         DhakshaPipCamera {
-            anchors.fill:   _pipView
-            z:              _pipView.z + 1
+            readonly property bool _split: DhakshaCameraManager.splitView &&
+                                           videoControl.pipState.state === videoControl.pipState.fullState
+
+            x:              _split ? parent.width / 2 : _pipView.x
+            y:              _split ? toolbar.height : _pipView.y
+            width:          _split ? parent.width / 2 : _pipView.width
+            height:         _split ? parent.height - toolbar.height : _pipView.height
+            z:              _split ? _fullItemZorder + 1 : _pipView.z + 1
+            splitView:      _split
             boxShown:       _pipView.visible && _pipView.show && _pipView._isExpanded &&
                             videoControl.pipState.state === videoControl.pipState.fullState
         }

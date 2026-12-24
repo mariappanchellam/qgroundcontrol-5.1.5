@@ -11,9 +11,14 @@ Item {
 
     // DhakshaGroundControl AI follow: the operator boxes a target on the video (or touches a recognised
     // object) and the gimbal keeps it in the middle. Offered when it is switched on under the camera settings.
+    // Not offered side by side: the video then fills only half of the area a box is drawn on
     readonly property bool _aiFollowOffered: DhakshaCameraManager.aiFollowEnabled && DhakshaCameraManager.camera
-                                             && DhakshaCameraManager.camera.controlSupported
+                                             && DhakshaCameraManager.camera.controlSupported && !_splitView
                                              && pipState.state === pipState.fullState && videoStreaming.visible
+
+    // Day and night side by side: this video keeps the left half, DhakshaPipCamera shows the other camera
+    // in the right half
+    readonly property bool _splitView: DhakshaCameraManager.splitView && pipState.state === pipState.fullState
 
     on_AiFollowOfferedChanged: if (!_aiFollowOffered) targetTracker.stop()
 
@@ -23,6 +28,25 @@ Item {
         // Recognised objects of the ticked categories are boxed while no target is followed
         detecting:  _root._aiFollowOffered && DhakshaCameraManager.detectionEnabledCount > 0
         onMessage:  (text) => followMessage.show(text)
+    }
+
+    // The photo screen saves a frame of this item
+    Component.onCompleted: DhakshaCameraManager.videoItem = videoStreaming
+
+    // Which camera is in the left half
+    QGCLabel {
+        anchors.left:       parent.left
+        anchors.top:        parent.top
+        anchors.leftMargin: ScreenTools.defaultFontPixelHeight * 5
+        anchors.topMargin:  ScreenTools.defaultFontPixelHeight * 3.5
+        visible:            _root._splitView
+        text:               DhakshaCameraManager.nightView ? qsTr("NIGHT") : qsTr("DAY")
+        color:              "white"
+        font.bold:          true
+        font.pointSize:     ScreenTools.mediumFontPointSize
+        style:              Text.Outline
+        styleColor:         "black"
+        z:                  1
     }
 
     PipState {
@@ -58,7 +82,10 @@ Item {
     //-- Video Streaming
     FlightDisplayViewVideo {
         id:             videoStreaming
-        anchors.fill:   parent
+        anchors.left:   parent.left
+        anchors.top:    parent.top
+        anchors.bottom: parent.bottom
+        width:          _root._splitView ? parent.width / 2 : parent.width
         useSmallFont:   _root.pipState.state !== _root.pipState.fullState
         visible:        QGroundControl.videoManager.isStreamSource || QGroundControl.videoManager.isUvc
     }

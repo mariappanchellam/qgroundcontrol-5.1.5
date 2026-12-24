@@ -6,7 +6,9 @@
  * not on the main screen: night on the main screen puts day in the box and
  * day puts night in it. Tap the box to swap them. The small map button puts
  * the map back in the box (the second stream then stops); the camera button
- * on the map brings the camera back. Lies exactly over QGC's PiP box.
+ * on the map brings the camera back. Lies exactly over QGC's PiP box. In
+ * side-by-side view the same picture fills the right half of the screen
+ * instead, with the main camera in the left half.
  *
  * The VideoOutput named "dhakshaPipVideo" is played by VideoManager's
  * picture-in-picture receiver, so it must exist when the window starts.
@@ -24,8 +26,10 @@ Item {
 
     /// QGC's PiP box is showing the small window (not hidden, not expanded to the main screen)
     property bool boxShown: false
+    /// The second camera fills this item as the right half of a side-by-side view
+    property bool splitView: false
 
-    readonly property bool _available:  DhakshaCameraManager.pipAvailable && boxShown
+    readonly property bool _available:  DhakshaCameraManager.pipAvailable && (boxShown || splitView)
 
     onBoxShownChanged:      DhakshaCameraManager.pipBoxShown = boxShown
     Component.onCompleted:  DhakshaCameraManager.pipBoxShown = boxShown
@@ -62,7 +66,7 @@ Item {
     // The other camera, played by the picture-in-picture video receiver
     Rectangle {
         anchors.fill:   parent
-        visible:        _available && DhakshaCameraManager.pipCamera
+        visible:        _available && (DhakshaCameraManager.pipCamera || splitView)
         color:          "black"
         border.color:   "#80FFFFFF"
 
@@ -77,10 +81,13 @@ Item {
             anchors.left:       parent.left
             anchors.top:        parent.top
             anchors.margins:    ScreenTools.defaultFontPixelHeight / 4
+            // Side by side: clear of the camera buttons in the middle of the top edge
+            anchors.leftMargin: splitView ? ScreenTools.defaultFontPixelHeight * 5 : ScreenTools.defaultFontPixelHeight / 4
+            anchors.topMargin:  splitView ? ScreenTools.defaultFontPixelHeight / 2 : ScreenTools.defaultFontPixelHeight / 4
             text:               DhakshaCameraManager.nightView ? qsTr("DAY") : qsTr("NIGHT")
             color:              "white"
             font.bold:          true
-            font.pointSize:     ScreenTools.smallFontPointSize
+            font.pointSize:     splitView ? ScreenTools.mediumFontPointSize : ScreenTools.smallFontPointSize
             style:              Text.Outline
             styleColor:         "black"
         }
@@ -95,6 +102,7 @@ Item {
             anchors.right:      parent.right
             anchors.top:        parent.top
             anchors.margins:    ScreenTools.defaultFontPixelHeight / 4
+            visible:            !splitView
             icon:               "map"
             clickAction:        function() { DhakshaCameraManager.pipCamera = false }
         }
@@ -105,7 +113,7 @@ Item {
         anchors.right:      parent.right
         anchors.top:        parent.top
         anchors.margins:    ScreenTools.defaultFontPixelHeight / 4
-        visible:            _available && !DhakshaCameraManager.pipCamera
+        visible:            _available && !DhakshaCameraManager.pipCamera && !splitView
         icon:               DhakshaCameraManager.nightView ? "day" : "night"
         clickAction:        function() { DhakshaCameraManager.pipCamera = true }
     }

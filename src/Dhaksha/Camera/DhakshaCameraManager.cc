@@ -12,13 +12,19 @@
 #include "SkydroidGimbalCamera.h"
 
 #ifndef DHAKSHA_CAMERA_NO_QGC
+#include "AppSettings.h"
 #include "Fact.h"
 #include "SettingsManager.h"
 #include "VideoManager.h"
 #include "VideoSettings.h"
 #endif
 
+#include <QDateTime>
+#include <QDir>
+#include <QFileInfo>
 #include <QJSEngine>
+#include <QRegularExpression>
+#include <QStandardPaths>
 #include <QSettings>
 
 namespace {
@@ -438,11 +444,88 @@ void DhakshaCameraManager::setPipBoxShown(bool shown)
     }
 }
 
+void DhakshaCameraManager::setSplitView(bool split)
+{
+    split = split && pipAvailable();
+    if (split != _splitView) {
+        _splitView = split;
+        emit splitViewChanged();
+        _updatePipVideo();
+    }
+}
+
+void DhakshaCameraManager::setVideoItem(QQuickItem* item)
+{
+    if (item != _videoItem) {
+        _videoItem = item;
+        emit videoItemChanged();
+    }
+}
+
+// ---------------------------------------------------------------------------- Saved frames
+
+QString DhakshaCameraManager::_photoFolder() const
+{
+#ifndef DHAKSHA_CAMERA_NO_QGC
+    const QString folder = SettingsManager::instance()->appSettings()->photoSavePath();
+#else
+    const QString folder;
+#endif
+    return folder.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::PicturesLocation) : folder;
+}
+
+void DhakshaCameraManager::refreshPhotos()
+{
+    QStringList files;
+    const QDir folder(_photoFolder());
+    const QFileInfoList found = folder.entryInfoList({ QStringLiteral("*.jpg"), QStringLiteral("*.jpeg"), QStringLiteral("*.png") },
+                                                      QDir::Files, QDir::Time);
+    for (const QFileInfo& file : found) {
+        files.append(QUrl::fromLocalFile(file.absoluteFilePath()).toString());
+    }
+    if (files != _photoFiles) {
+        _photoFiles = files;
+        emit photoFilesChanged();
+    }
+}
+
+QString DhakshaCameraManager::defaultPhotoName() const
+{
+    return QStringLiteral("DHK_") + QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss"));
+}
+
+QUrl DhakshaCameraManager::photoFileUrl(const QString& name) const
+{
+    // Only characters every file system takes; an empty name gets the date and time
+    static const QRegularExpression unsafe(QStringLiteral("[^A-Za-z0-9 _.()-]"));
+    QString base = name.trimmed();
+    base.remove(unsafe);
+    while (base.endsWith(QLatin1Char('.'))) {
+        base.chop(1);
+    }
+    for (const QString& extension : { QStringLiteral(".jpg"), QStringLiteral(".jpeg"), QStringLiteral(".png") }) {
+        if (base.endsWith(extension, Qt::CaseInsensitive)) {
+            base.chop(extension.size());
+        }
+    }
+    if (base.isEmpty()) {
+        base = defaultPhotoName();
+    }
+    QDir folder(_photoFolder());
+    folder.mkpath(QStringLiteral("."));
+    QString file = base + QStringLiteral(".jpg");
+    for (int copy = 2; folder.exists(file); copy++) {
+        file = QStringLiteral("%1 (%2).jpg").arg(base).arg(copy);
+    }
+    return QUrl::fromLocalFile(folder.absoluteFilePath(file));
+}
+
 void DhakshaCameraManager::_updatePipVideo()
 {
     // The box shows whichever camera is not on the main screen. The second stream stops with the map in
-    // the box or the box hidden, so the radio and the decoder only carry it while it is on screen
-    const QString url = _pipCamera && _pipBoxShown && pipAvailable() ? (_nightView ? _rtspUrl : _nightRtspUrl) : QString();
+    // the box or the box hidden, so the radio and the decoder only carry it while it is on screen. Side by
+    // side, it is on screen whatever the box shows
+    const QString url = (_splitView || (_pipCamera && _pipBoxShown)) && pipAvailable() ? (_nightView ? _rtspUrl : _nightRtspUrl) : QString();
 #ifndef DHAKSHA_CAMERA_NO_QGC
     VideoManager::instance()->setSecondaryRtspUrl(url);
 #else
@@ -459,6 +542,9 @@ void DhakshaCameraManager::apply()
 void DhakshaCameraManager::start()
 {
     _createCamera();
+    if (_splitView && !pipAvailable()) {
+        setSplitView(false);
+    }
     _applyVideoMode();
     _applyNativeVideo();
     _startVideoStream();

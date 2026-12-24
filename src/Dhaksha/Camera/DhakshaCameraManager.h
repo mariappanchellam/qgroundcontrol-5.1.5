@@ -16,7 +16,10 @@
 #include "DhakshaGimbalCamera.h"
 
 #include <QObject>
+#include <QPointer>
+#include <QQuickItem>
 #include <QStringList>
+#include <QUrl>
 #include <QVariantList>
 #include <QVector>
 #include <QtQmlIntegration/QtQmlIntegration>
@@ -68,6 +71,9 @@ public:
     Q_PROPERTY(DhakshaGimbalCamera* camera      READ camera                         NOTIFY cameraChanged)
     Q_PROPERTY(int  gimbalMaxSpeed  READ gimbalMaxSpeed WRITE setGimbalMaxSpeed NOTIFY gimbalMaxSpeedChanged)  ///< Degrees per second at full joystick, 10..60
     Q_PROPERTY(bool gimbalControlsShown READ gimbalControlsShown WRITE setGimbalControlsShown NOTIFY gimbalControlsShownChanged) ///< Joystick, centre and tilt-down buttons on the Fly View, saved
+    Q_PROPERTY(bool splitView       READ splitView      WRITE setSplitView      NOTIFY splitViewChanged)       ///< Day and night video side by side on the main screen
+    Q_PROPERTY(QQuickItem* videoItem READ videoItem     WRITE setVideoItem      NOTIFY videoItemChanged)       ///< The item showing the main video, for saving a frame
+    Q_PROPERTY(QStringList photoFiles READ photoFiles                           NOTIFY photoFilesChanged)      ///< Saved frames as file URLs, newest first
     Q_PROPERTY(bool crosshairShown  READ crosshairShown WRITE setCrosshairShown NOTIFY crosshairShownChanged)   ///< Green crosshair at the centre of the video, saved
     Q_PROPERTY(bool aiFollowEnabled READ aiFollowEnabled WRITE setAiFollowEnabled NOTIFY aiFollowEnabledChanged)   ///< Operator may box a target on the video for the gimbal to follow
     Q_PROPERTY(bool aiFollowActive  READ aiFollowActive                           NOTIFY aiFollowActiveChanged)    ///< A target is being followed now
@@ -119,6 +125,17 @@ public:
     void                    setGimbalMaxSpeed(int degreesPerSecond);
     bool                    gimbalControlsShown() const;
     void                    setGimbalControlsShown(bool shown);
+    bool                    splitView() const { return _splitView; }
+    void                    setSplitView(bool split);
+    QQuickItem*             videoItem() const { return _videoItem; }
+    void                    setVideoItem(QQuickItem* item);
+    QStringList             photoFiles() const { return _photoFiles; }
+    /// Reads the folder of saved frames again
+    Q_INVOKABLE void        refreshPhotos();
+    /// A name for the next saved frame, from the date and time
+    Q_INVOKABLE QString     defaultPhotoName() const;
+    /// Where a frame with this name is saved: the name is cleaned, given .jpg and kept from overwriting a file
+    Q_INVOKABLE QUrl        photoFileUrl(const QString& name) const;
     bool                    crosshairShown() const;
     void                    setCrosshairShown(bool shown);
     bool                    aiFollowEnabled() const;
@@ -178,6 +195,9 @@ signals:
     void gimbalMaxSpeedChanged();
     void gimbalControlsShownChanged();
     void crosshairShownChanged();
+    void splitViewChanged();
+    void videoItemChanged();
+    void photoFilesChanged();
     void aiFollowEnabledChanged();
     void aiFollowActiveChanged();
     void aiFollowStopRequested();   ///< The tracker stops following
@@ -199,6 +219,7 @@ private:
     /// Where the selected camera's night palette is saved; each camera has its own palette list
     QString _thermalPaletteKey  () const;
     void _saveDetectionCategories();
+    QString _photoFolder        () const;
     void _saveSettings          ();
     void _createCamera          ();
     void _applyNativeVideo      ();
@@ -222,5 +243,8 @@ private:
     QString                 _nativeVideoStatus;
     DhakshaGimbalCamera*    _camera     = nullptr;
     bool                    _aiFollowActive = false;
+    bool                    _splitView  = false;
+    QPointer<QQuickItem>    _videoItem;
+    QStringList             _photoFiles;
     QVector<bool>           _detectionEnabled;      ///< One entry per object category
 };

@@ -8,8 +8,9 @@
  *                joystick to their right (drag the knob; the further from the
  *                centre, the faster the gimbal turns, up to the speed set
  *                under settings)
- *   right:       centre, full down, maximum zoom in, minimum zoom out and
- *                settings
+ *   right:       centre, full down, maximum zoom in, minimum zoom out, photos
+ *                (saved frames and saving the current one), day + night side
+ *                by side (cameras with a night stream) and settings
  *                AI objects button at the top of the left column while AI
  *                follow is on; it opens the list of object categories
  * The joystick can be hidden under settings; the gimbal is then turned by
@@ -42,8 +43,8 @@ Item {
     // and the small map / video box: 1.0 on a screen 30 text lines high, limited so they stay usable
     readonly property real _fit:    Math.max(0.65, Math.min(1.5, height / (ScreenTools.defaultFontPixelHeight * 30)))
     property real   _margin:        ScreenTools.defaultFontPixelHeight / 2 * _fit
-    property real   _buttonSize:    ScreenTools.defaultFontPixelHeight * 2.4 * _fit
-    property real   _smallButton:   ScreenTools.defaultFontPixelHeight * 2.0 * _fit
+    property real   _buttonSize:    ScreenTools.defaultFontPixelHeight * 2.8 * _fit
+    property real   _smallButton:   ScreenTools.defaultFontPixelHeight * 2.3 * _fit
     property real   _joystickSize:  ScreenTools.defaultFontPixelHeight * 5.5 * _fit
     property int    _recordSeconds: 0
 
@@ -419,10 +420,244 @@ Item {
             active:         _pressedCommand === icon
             clickAction:    function() { _camera.zoomToMin(); showPressed(icon); notify(qsTr("Minimum zoom out")) }
         }
+        // Saved frames, and saving the frame now on screen under a name
+        IconButton {
+            icon:           "gallery"
+            active:         photoScreen.visible
+            clickAction:    function() { photoScreen.open() }
+        }
+        // Day and night cameras side by side
+        IconButton {
+            icon:           "split"
+            visible:        DhakshaCameraManager.pipAvailable
+            active:         DhakshaCameraManager.splitView
+            clickAction:    function() {
+                DhakshaCameraManager.splitView = !DhakshaCameraManager.splitView
+                notify(DhakshaCameraManager.splitView ? qsTr("Day and night side by side") : qsTr("One camera"))
+            }
+        }
         IconButton {
             icon:           "settings"
             active:         speedSettings.visible
             clickAction:    function() { speedSettings.open() }
+        }
+    }
+
+    // ------------------------------------------------------------------ Photos: saved frames, and saving the current one
+
+    // Opens with the frame that was on screen at that moment, ready to be saved under a name the operator
+    // can change, beside the frames saved before (newest first). Touching a saved frame shows it large.
+    Rectangle {
+        id:             photoScreen
+        anchors.fill:   parent
+        visible:        false
+        color:          "#90000000"
+        z:              2
+
+        property var    _frame:     null    ///< The captured frame (a grab result), kept until saved or replaced
+        property string _shown:     ""      ///< Saved frame shown large; empty shows the captured frame
+        readonly property real _thumb: ScreenTools.defaultFontPixelWidth * 18
+
+        function open() {
+            visible = true
+            DhakshaCameraManager.refreshPhotos()
+            capture()
+        }
+
+        function capture() {
+            var item = DhakshaCameraManager.videoItem
+            _shown = ""
+            if (!item || item.width < 1 || item.height < 1) {
+                _frame = null
+                return
+            }
+            // Saved at a fixed width whatever the screen size
+            var frameWidth = 1280
+            item.grabToImage(function(result) {
+                photoScreen._frame = result
+                nameField.text = DhakshaCameraManager.defaultPhotoName()
+            }, Qt.size(frameWidth, Math.round(frameWidth * item.height / item.width)))
+        }
+
+        function save() {
+            if (!_frame) {
+                return
+            }
+            var file = DhakshaCameraManager.photoFileUrl(nameField.text)
+            if (_frame.saveToFile(file)) {
+                var path = file.toString()
+                notify(qsTr("Saved %1").arg(path.substring(path.lastIndexOf("/") + 1)))
+                DhakshaCameraManager.refreshPhotos()
+                nameField.text = DhakshaCameraManager.defaultPhotoName()
+            } else {
+                notify(qsTr("Could not save the photo"))
+            }
+        }
+
+        MouseArea {
+            anchors.fill:   parent
+            onClicked:      photoScreen.visible = false
+        }
+
+        Rectangle {
+            anchors.fill:       parent
+            anchors.margins:    _margin * 2
+            radius:             _margin
+            color:              "#E0202020"
+            border.color:       _orange
+
+            MouseArea { anchors.fill: parent }  // keep touches on the sheet from closing it
+
+            // Left: the frame (captured or a saved one), its name and the buttons
+            Item {
+                id:                 framePane
+                anchors.left:       parent.left
+                anchors.top:        parent.top
+                anchors.bottom:     parent.bottom
+                anchors.margins:    _margin
+                width:              parent.width * 0.6
+
+                Image {
+                    id:                 frameImage
+                    anchors.left:       parent.left
+                    anchors.right:      parent.right
+                    anchors.top:        parent.top
+                    anchors.bottom:     frameControls.top
+                    anchors.bottomMargin: _margin
+                    fillMode:           Image.PreserveAspectFit
+                    cache:              false
+                    source:             photoScreen._shown !== "" ? photoScreen._shown
+                                                                 : (photoScreen._frame ? photoScreen._frame.url : "")
+                }
+                QGCLabel {
+                    anchors.centerIn:   frameImage
+                    visible:            frameImage.source == ""
+                    color:              "white"
+                    text:               qsTr("No video to capture")
+                }
+
+                Column {
+                    id:             frameControls
+                    anchors.left:   parent.left
+                    anchors.right:  parent.right
+                    anchors.bottom: parent.bottom
+                    spacing:        _margin
+
+                    // A saved frame is on show: its file name
+                    QGCLabel {
+                        visible:    photoScreen._shown !== ""
+                        color:      "white"
+                        width:      parent.width
+                        elide:      Text.ElideMiddle
+                        text:       photoScreen._shown.substring(photoScreen._shown.lastIndexOf("/") + 1)
+                    }
+                    Row {
+                        visible:    photoScreen._shown === ""
+                        spacing:    _margin
+
+                        QGCLabel {
+                            anchors.verticalCenter: parent.verticalCenter
+                            color:                  "white"
+                            text:                   qsTr("Name")
+                        }
+                        QGCTextField {
+                            id:                     nameField
+                            anchors.verticalCenter: parent.verticalCenter
+                            width:                  ScreenTools.defaultFontPixelWidth * 28
+                            enabled:                photoScreen._frame !== null
+                        }
+                    }
+                    Row {
+                        spacing: _margin * 2
+
+                        QGCButton {
+                            text:       qsTr("Capture")
+                            onClicked:  photoScreen.capture()
+                        }
+                        QGCButton {
+                            text:       qsTr("Save")
+                            primary:    true
+                            enabled:    photoScreen._shown === "" && photoScreen._frame !== null
+                            onClicked:  photoScreen.save()
+                        }
+                        QGCButton {
+                            text:       qsTr("Close")
+                            onClicked:  photoScreen.visible = false
+                        }
+                    }
+                }
+            }
+
+            // Right: the saved frames
+            Item {
+                anchors.left:       framePane.right
+                anchors.right:      parent.right
+                anchors.top:        parent.top
+                anchors.bottom:     parent.bottom
+                anchors.margins:    _margin
+
+                QGCLabel {
+                    id:         savedTitle
+                    color:      "white"
+                    font.bold:  true
+                    text:       qsTr("Saved photos (%1)").arg(DhakshaCameraManager.photoFiles.length)
+                }
+                QGCLabel {
+                    anchors.top:        savedTitle.bottom
+                    anchors.topMargin:  _margin
+                    visible:            DhakshaCameraManager.photoFiles.length === 0
+                    color:              "white"
+                    text:               qsTr("None yet")
+                }
+                GridView {
+                    anchors.top:        savedTitle.bottom
+                    anchors.topMargin:  _margin
+                    anchors.left:       parent.left
+                    anchors.right:      parent.right
+                    anchors.bottom:     parent.bottom
+                    clip:               true
+                    cellWidth:          photoScreen._thumb + _margin
+                    cellHeight:         photoScreen._thumb * 0.75 + ScreenTools.defaultFontPixelHeight * 1.4
+                    model:              DhakshaCameraManager.photoFiles
+
+                    delegate: Item {
+                        required property string modelData
+
+                        width:  photoScreen._thumb
+                        height: photoScreen._thumb * 0.75 + ScreenTools.defaultFontPixelHeight * 1.2
+
+                        Rectangle {
+                            id:             thumbFrame
+                            width:          parent.width
+                            height:         photoScreen._thumb * 0.75
+                            color:          "black"
+                            border.color:   photoScreen._shown === parent.modelData ? _orange : "#60FFFFFF"
+                            border.width:   photoScreen._shown === parent.modelData ? 2 : 1
+
+                            Image {
+                                anchors.fill:       parent
+                                anchors.margins:    2
+                                fillMode:           Image.PreserveAspectFit
+                                asynchronous:       true
+                                sourceSize.width:   photoScreen._thumb * 2
+                                source:             parent.parent.modelData
+                            }
+                        }
+                        QGCLabel {
+                            anchors.top:    thumbFrame.bottom
+                            width:          parent.width
+                            color:          "white"
+                            elide:          Text.ElideMiddle
+                            font.pointSize: ScreenTools.smallFontPointSize
+                            text:           parent.modelData.substring(parent.modelData.lastIndexOf("/") + 1)
+                        }
+                        MouseArea {
+                            anchors.fill:   parent
+                            onClicked:      photoScreen._shown = parent.modelData
+                        }
+                    }
+                }
+            }
         }
     }
 
